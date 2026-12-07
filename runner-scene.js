@@ -225,7 +225,7 @@ export function createRunnerScene(canvas, onTexture) {
   sun.shadow.bias = -.0005;
   scene.add(sun);
 
-  const field = addMesh(scene, new T.PlaneGeometry(90, 90), surface("#7e8865"), 0, -.024, 0);
+  const field = addMesh(scene, new T.PlaneGeometry(160, 160), surface("#7e8865"), 0, -.024, 0);
   field.rotation.x = -Math.PI / 2;
   const roadTexture = noiseTexture("#a68666", ["#86725d", "#ac9177", "#c5a285", "#9b886d"], 12, 1);
   const road = addMesh(scene, new T.PlaneGeometry(42, 4.3), new T.MeshStandardMaterial({ map: roadTexture }), 0, 0, .12);

@@ -20,8 +20,9 @@
         <p id="runner-score" class="progress">Штруделей: 0</p>
       </div>
       <p id="runner-help">Перепрыгивай лужи и забирай штрудели. <kbd>Пробел</kbd>, <kbd>↑</kbd> или нажатие в любом месте трассы.</p>
-      <div class="runner-stage">
+      <div class="runner-stage runner-stage--intro">
         <canvas id="runner-track" width="720" height="245" tabindex="0" aria-label="Трасса джипа" aria-describedby="runner-help"></canvas>
+        <img id="runner-intro" src="./assets/runner-intro.webp" width="1100" height="871" loading="${standalone ? "eager" : "lazy"}" alt="">
         <p id="runner-reaction" class="runner-reaction" aria-hidden="true">Когда обэд?</p>
         <span id="runner-render-state" class="runner-render-state" role="status" hidden></span>
       </div>
@@ -38,6 +39,7 @@
   const ctx = canvas.getContext("2d");
   const action = document.getElementById("runner-action");
   const stage = runner.querySelector(".runner-stage");
+  const intro = document.getElementById("runner-intro");
   const pause = document.getElementById("runner-pause");
   const status = document.getElementById("runner-status");
   const score = document.getElementById("runner-score");
@@ -73,6 +75,8 @@
   ];
 
   let state = "ready";
+  let loadingScene = Boolean(ctx);
+  let startQueued = false;
   let departure = 0;
   let best = 0;
   let collected = 0;
@@ -257,6 +261,11 @@
   }
 
   function activate() {
+    if (loadingScene) {
+      startQueued = true;
+      setAction("Загружаем трассу…", "play");
+      return;
+    }
     if (state === "playing") {
       if (jumpHeight === 0 && velocity === 0) {
         velocity = 505;
@@ -288,6 +297,20 @@
     setAction("Продолжить", "play");
     status.textContent = "Пауза.";
     pause.hidden = true;
+  }
+
+  function finishIntro(threeDimensional) {
+    loadingScene = false;
+    intro.hidden = true;
+    stage.classList.remove("runner-stage--intro");
+    renderState.hidden = threeDimensional;
+    if (!threeDimensional) renderState.textContent = "Режим 2D · 3D недоступно";
+    if (startQueued) {
+      startQueued = false;
+      const bounds = stage.getBoundingClientRect();
+      if (!document.hidden && bounds.bottom > 0 && bounds.top < innerHeight) activate();
+      else setAction("Поехали!", "play");
+    }
   }
 
   if (ctx) {
@@ -358,8 +381,10 @@
       sceneLoader.disconnect();
       renderState.textContent = "Загружается 3D…";
       renderState.hidden = false;
+      const timeout = setTimeout(() => finishIntro(false), 6500);
       try {
         const { createRunnerScene } = await import("./runner-scene.js");
+        if (!loadingScene) return;
         const nextCanvas = canvas.cloneNode(false);
         const nextScene = createRunnerScene(nextCanvas, paint);
         const focused = document.activeElement === canvas;
@@ -373,10 +398,12 @@
         };
         new ResizeObserver(fit).observe(canvas);
         fit();
-        renderState.hidden = true;
+        finishIntro(true);
         if (focused) canvas.focus({ preventScroll: true });
       } catch {
-        renderState.textContent = "Режим 2D · 3D недоступно";
+        if (loadingScene) finishIntro(false);
+      } finally {
+        clearTimeout(timeout);
       }
     }, { rootMargin: "200px" });
     sceneLoader.observe(canvas);
