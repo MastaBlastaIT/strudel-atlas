@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f2e7">
+  <meta name="description" content="Гастрономический атлас России с 3D-глобусом, викториной и адресами проверенных штруделей.">
+  <title>Штрудельный атлас</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Literata:opsz,wght@7..72,600;7..72,750&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.13.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.13.0/dist/maplibre-gl.js"></script>
+  <script defer src="./places.js"></script>
+  <script defer src="./atlas.js"></script>
+</head>
+<body>
+  <header class="masthead wrap">
+    <a class="wordmark" href="#top">Штрудельный атлас</a>
+    <nav aria-label="Разделы"><a href="#atlas">Карта</a><a href="#quiz">Викторина</a></nav>
+  </header>
+  <main id="top" class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-copy">
+        <p class="eyebrow">Гастрономический путеводитель</p>
+        <h1 id="title">Куда ехать<br>за штруделем<span>?</span></h1>
+        <p class="lede">От венской классики в Петербурге до яблочного с пломбиром в Хабаровске. Крутите глобус и выбирайте, куда за десертом.</p>
+        <div class="actions">
+          <a class="primary" href="#atlas">Открыть карту <span aria-hidden="true">↓</span></a>
+          <button id="surprise" class="text-btn" type="button">Случайная точка <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+      <figure class="hero-art">
+        <img src="./assets/strudel.webp" width="1200" height="800" alt="Хрустящий яблочный штрудель с сахарной пудрой на светлой тарелке">
+      </figure>
+    </section>
+
+    <section id="atlas" class="section" aria-labelledby="atlas-title">
+      <div class="section-heading">
+        <h2 id="atlas-title">Карта штруделей</h2>
+        <p id="progress" class="progress" aria-live="polite"></p>
+      </div>
+      <div class="atlas-layout">
+        <div class="map-panel">
+          <div class="map-toolbar">
+            <div class="segmented" role="group" aria-label="Проекция карты">
+              <button type="button" data-projection="globe" aria-pressed="true">3D-глобус</button>
+              <button type="button" data-projection="mercator" aria-pressed="false">Плоская</button>
+            </div>
+            <button type="button" id="overview" class="tool">Общий вид</button>
+          </div>
+          <div id="map" aria-label="Интерактивная карта заведений"></div>
+          <p id="map-status" class="map-status" role="status" hidden></p>
+        </div>
+        <article class="spot" id="spot" aria-live="polite" aria-atomic="true"></article>
+      </div>
+      <div class="catalogue">
+        <div class="filter-bar" role="group" aria-label="Фильтр заведений">
+          <button data-filter="all" type="button" aria-pressed="true">Все точки</button>
+          <button data-filter="top" type="button" aria-pressed="false">Выбор атласа</button>
+          <button data-filter="alt" type="button" aria-pressed="false">Аналоги в МО</button>
+          <button data-filter="visited" type="button" aria-pressed="false">Попробовано</button>
+        </div>
+        <ul class="stops" id="stops"></ul>
+        <p class="fineprint">Подборка по отзывам о самом блюде. Метки ориентировочные, точный маршрут открывается в карточке заведения.</p>
+      </div>
+    </section>
+
+    <section id="quiz" class="quiz section" aria-labelledby="quiz-title">
+      <div class="quiz-intro">
+        <p class="eyebrow">Викторина</p>
+        <h2 id="quiz-title">Угадай город</h2>
+        <p>Пять вопросов по точкам атласа. Сколько городов угадаешь по начинке и месту?</p>
+      </div>
+      <div class="quiz-round">
+        <div id="question"></div>
+        <p id="feedback" aria-live="polite"></p>
+        <button id="next-question" class="primary" type="button" hidden>Дальше <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer"><span>Штрудельный атлас</span><a href="#top">Наверх ↑</a></footer>
+</body>
+</html>
