@@ -126,6 +126,29 @@ byId("surprise").onclick = () => {
 
 const mapNode = byId("map");
 const mapStatus = byId("map-status");
+const basemapSelect = byId("basemap");
+const yandexLogo = byId("yandex-logo");
+const basemapPreference = "strudel-atlas:basemap";
+const yandexBrowserKey = globalThis.strudelMapConfig?.yandexBrowserKey?.trim();
+const basemaps = {
+  osm: {
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  },
+};
+if (yandexBrowserKey) {
+  basemaps.yandex = {
+    tiles: [`https://tiles.api-maps.yandex.ru/v1/tiles/?projection=web_mercator&x={x}&y={y}&z={z}&lang=ru_RU&l=map&apikey=${encodeURIComponent(yandexBrowserKey)}`],
+    attribution: '<a href="https://yandex.ru/legal/maps_termsofuse/">Условия Яндекс Карт</a>',
+  };
+}
+let basemap = yandexBrowserKey ? "yandex" : "osm";
+try {
+  const savedBasemap = localStorage.getItem(basemapPreference);
+  if (Object.hasOwn(basemaps, savedBasemap)) basemap = savedBasemap;
+} catch {
+  // The available default also works without storage.
+}
 const defaultView = { center: [80, 57], zoom: 2.45, pitch: 0, bearing: 0 };
 let map;
 let markers = [];
@@ -135,6 +158,32 @@ let expandedGroup = null;
 function setMapStatus(message) {
   mapStatus.textContent = message;
   mapStatus.hidden = !message;
+}
+
+function basemapStyle(projection = "globe") {
+  return {
+    version: 8,
+    projection: { type: projection },
+    sources: { streets: { type: "raster", tileSize: 256, ...basemaps[basemap] } },
+    layers: [
+      { id: "paper", type: "background", paint: { "background-color": "#ddebe5" } },
+      { id: "streets", type: "raster", source: "streets", paint: { "raster-saturation": basemap === "osm" ? -0.46 : 0 } },
+    ],
+  };
+}
+
+function showBasemap() {
+  basemapSelect.value = basemap;
+  basemapSelect.hidden = !yandexBrowserKey;
+  yandexLogo.hidden = basemap !== "yandex";
+}
+
+function switchBasemap(provider) {
+  if (provider === basemap || !Object.hasOwn(basemaps, provider)) return;
+  const projection = projectionButtons.find((button) => button.getAttribute("aria-pressed") === "true").dataset.projection;
+  basemap = provider;
+  showBasemap();
+  map.setStyle(basemapStyle(projection), { diff: false });
 }
 
 function overviewZoom() {
@@ -282,22 +331,7 @@ function initMap() {
       dragRotate: false,
       maxPitch: 0,
       maxZoom: 16,
-      style: {
-        version: 8,
-        projection: { type: "globe" },
-        sources: {
-          streets: {
-            type: "raster",
-            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-            tileSize: 256,
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-          },
-        },
-        layers: [
-          { id: "paper", type: "background", paint: { "background-color": "#ddebe5" } },
-          { id: "streets", type: "raster", source: "streets", paint: { "raster-saturation": -0.46 } },
-        ],
-      },
+      style: basemapStyle(),
     });
   } catch {
     map = null;
@@ -308,7 +342,20 @@ function initMap() {
   }
 
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-  map.on("error", () => setMapStatus("Часть карты недоступна. Адреса и ссылки есть в списке."));
+  showBasemap();
+  basemapSelect.onchange = () => {
+    const choice = basemapSelect.value;
+    switchBasemap(choice);
+    try { localStorage.setItem(basemapPreference, choice); } catch { /* The current choice still works. */ }
+  };
+  map.on("error", (event) => {
+    if (basemap === "yandex" && [401, 403, 429].includes(event.error?.status)) {
+      switchBasemap("osm");
+      setMapStatus("Яндекс Карты недоступны. Открыли OpenStreetMap.");
+    } else {
+      setMapStatus("Часть карты недоступна. Адреса и ссылки есть в списке.");
+    }
+  });
   map.on("sourcedata", (event) => {
     if (event.sourceId === "streets" && event.isSourceLoaded) setMapStatus("");
   });

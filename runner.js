@@ -8,6 +8,9 @@
   const pause = document.getElementById("runner-pause");
   const status = document.getElementById("runner-status");
   const score = document.getElementById("runner-score");
+  const reaction = document.getElementById("runner-reaction");
+  const sound = document.getElementById("runner-sound");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const jeep = new Image();
   const ground = 190;
   const jeepX = 94;
@@ -24,6 +27,10 @@
   let pastryTaken = false;
   let travel = 0;
   let scene;
+  let audio;
+  let soundOn = false;
+  let pickupTravel = -Infinity;
+  let reactionAnimation;
   let frameId;
   let lastTime;
 
@@ -40,7 +47,8 @@
 
   function paint() {
     if (scene) {
-      scene.draw({ jeepX, obstacleX: puddleX, jumpHeight, velocity, travel, pastryTaken });
+      const mood = state === "finished" ? "soggy" : travel - pickupTravel < 170 ? "snack" : "ready";
+      scene.draw({ jeepX, obstacleX: puddleX, jumpHeight, velocity, travel, pastryTaken, mood, pickupTravel });
       return;
     }
     box("#ece2c7", 0, 0, width, height);
@@ -89,6 +97,37 @@
     score.textContent = `Штруделей: ${collected}${best ? " · рекорд: " + best : ""}`;
   }
 
+  function honk(notes) {
+    if (!soundOn || audio?.state !== "running") return;
+    notes.forEach((frequency, index) => {
+      const start = audio.currentTime + index * .085;
+      const oscillator = audio.createOscillator();
+      const envelope = audio.createGain();
+      oscillator.type = "triangle";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      oscillator.frequency.exponentialRampToValueAtTime(frequency * .8, start + .09);
+      envelope.gain.setValueAtTime(.001, start);
+      envelope.gain.exponentialRampToValueAtTime(.061, start + .014);
+      envelope.gain.exponentialRampToValueAtTime(.001, start + .12);
+      oscillator.connect(envelope).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + .13);
+    });
+  }
+
+  function speak(line, notes) {
+    reaction.textContent = line;
+    reactionAnimation?.cancel();
+    if (!reducedMotion.matches) {
+      reactionAnimation = reaction.animate([
+        { transform: "scale(.84) rotate(-5deg)" },
+        { transform: "scale(1.09) rotate(2deg)", offset: .62 },
+        { transform: "scale(1) rotate(0)" },
+      ], { duration: 235, easing: "ease-out" });
+    }
+    honk(notes);
+  }
+
   function endRun() {
     state = "finished";
     pause.hidden = true;
@@ -102,6 +141,7 @@
     }
     updateScore();
     status.textContent = collected ? `Увязли, но штрудели спасены: ${collected}.` : "Увязли! И ни одного штруделя. Закрыть лужу!";
+    speak("ЛУЖА, ПОКАЖИ ЛИЦЕНЗИЮ!", [246, 147]);
     action.textContent = "Ещё рейд";
   }
 
@@ -126,8 +166,11 @@
     }
     if (crossedPuddle) {
       pastryTaken = true;
+      pickupTravel = travel;
       collected++;
       updateScore();
+      const cheers = ["ХРУСТЬ! +1 ШТРУДЕЛЬ", "ОПА, СЛОЙ ТЕСТА!", "ЭТО НЕ ТУРБО. ЭТО КОРИЦА!"];
+      speak(cheers[(collected - 1) % cheers.length], [392, 523, 659]);
     }
     if (puddleX < -55) {
       puddleX = width + 15;
@@ -148,7 +191,10 @@
 
   function activate() {
     if (state === "playing") {
-      if (jumpHeight === 0 && velocity === 0) velocity = 505;
+      if (jumpHeight === 0 && velocity === 0) {
+        velocity = 505;
+        speak("ТЕСТО, ДЕРЖИСЬ!", [349, 440]);
+      }
       return;
     }
     if (state !== "paused") {
@@ -158,7 +204,9 @@
       puddleX = width - 95;
       pastryTaken = false;
       travel = 0;
+      pickupTravel = -Infinity;
       updateScore();
+      speak("БИП-БИП. ШТРУДЕЛЬНЫЙ ПАТРУЛЬ!", [262, 330, 392]);
     }
     resume();
   }
@@ -185,6 +233,25 @@
       }
     });
     action.onclick = activate;
+    if (globalThis.AudioContext) {
+      sound.hidden = false;
+      sound.onclick = async () => {
+        if (soundOn) {
+          soundOn = false;
+          sound.setAttribute("aria-pressed", "false");
+          return;
+        }
+        try {
+          audio ??= new AudioContext();
+          await audio.resume();
+          soundOn = audio.state === "running";
+          sound.setAttribute("aria-pressed", String(soundOn));
+          honk([330, 440]);
+        } catch {
+          status.textContent = "Бипы недоступны на этом устройстве.";
+        }
+      };
+    }
     pause.onclick = () => {
       pauseRun();
       action.focus();

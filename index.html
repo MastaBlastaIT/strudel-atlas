@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.13.0/dist/maplibre-gl.js"></script>
   <script defer src="./places.js"></script>
+  <script defer src="./map-config.js"></script>
   <script defer src="./atlas.js"></script>
   <script defer src="./guide.js"></script>
   <script defer src="./runner.js"></script>
@@ -52,8 +53,15 @@
               <button type="button" data-projection="mercator" aria-pressed="false">Плоская</button>
             </div>
             <button type="button" id="overview" class="tool">Общий вид</button>
+            <select id="basemap" class="tool" aria-label="Подложка карты" hidden>
+              <option value="yandex">Яндекс Карты</option>
+              <option value="osm">OpenStreetMap</option>
+            </select>
           </div>
           <div id="map" aria-label="Интерактивная карта заведений"></div>
+          <a id="yandex-logo" href="https://yandex.ru/maps/" target="_blank" rel="noopener noreferrer" hidden>
+            <img src="./assets/yandex-maps-logo.png" width="88" height="48" alt="Яндекс Карты">
+          </a>
           <p id="map-status" class="map-status" role="status" hidden></p>
         </div>
         <article class="spot" id="spot" aria-live="polite" aria-atomic="true"></article>
@@ -113,10 +121,14 @@
         <p id="runner-score" class="progress">Штруделей: 0</p>
       </div>
       <p id="runner-help">Wrangler едет за десертом. Прыгай через лужи и забирай штрудели над ними. Пробел, ↑ или тап по трассе.</p>
-      <canvas id="runner-track" width="720" height="245" tabindex="0" aria-label="Трасса джипа" aria-describedby="runner-help"></canvas>
+      <div class="runner-stage">
+        <canvas id="runner-track" width="720" height="245" tabindex="0" aria-label="Трасса джипа" aria-describedby="runner-help"></canvas>
+        <p id="runner-reaction" class="runner-reaction" aria-hidden="true">БИП-БИП. ГДЕ ШТРУДЕЛЬ?</p>
+      </div>
       <div class="runner-controls">
         <button id="runner-action" class="primary" type="button">Поехали!</button>
         <button id="runner-pause" class="tool" type="button" hidden>Пауза</button>
+        <button id="runner-sound" class="tool" type="button" aria-pressed="false" hidden>Бипы</button>
         <p id="runner-status" role="status"></p>
       </div>
     </section>

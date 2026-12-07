@@ -24,6 +24,53 @@ function bevelBox(width, height, depth, radius = .045) {
   return geometry.translate(0, 0, -depth / 2 + radius);
 }
 
+function wranglerFace(car) {
+  const eyes = new T.Group();
+  eyes.position.y = 1.15;
+  car.add(eyes);
+  const whites = new T.MeshBasicMaterial({ color: "#fff2ce" });
+  const ink = new T.MeshBasicMaterial({ color: "#211b18" });
+  const iris = new T.MeshBasicMaterial({ color: "#8d572d" });
+  const sphere = new T.SphereGeometry(1, 16, 10);
+  const pupils = [];
+  for (const z of [-.40, .40]) {
+    const eye = new T.Group();
+    eye.position.set(1.63, 0, z);
+    eyes.add(eye);
+    addMesh(eye, sphere, ink).scale.set(.083, .215, .194);
+    addMesh(eye, sphere, whites, .039, .015).scale.set(.080, .182, .161);
+    const pupil = new T.Group();
+    pupil.position.set(.103, .012, .03);
+    eye.add(pupil);
+    addMesh(pupil, sphere, iris).scale.set(.028, .104, .093);
+    addMesh(pupil, sphere, ink, .016).scale.set(.022, .068, .059);
+    addMesh(pupil, sphere, whites, .034, .035, .023).scale.set(.010, .025, .019);
+    pupils.push(pupil);
+  }
+
+  const mouth = new T.Group();
+  mouth.position.set(1.77, .70, 0);
+  mouth.rotation.y = Math.PI / 2;
+  car.add(mouth);
+  const grin = new T.Group();
+  mouth.add(grin);
+  const smileShape = new T.Shape();
+  smileShape.moveTo(-.275, .07);
+  smileShape.quadraticCurveTo(0, -.03, .275, .07);
+  smileShape.bezierCurveTo(.19, -.22, -.19, -.22, -.275, .07);
+  addMesh(grin, new T.ShapeGeometry(smileShape), ink);
+  const toothShape = new T.Shape();
+  toothShape.moveTo(-.239, .05);
+  toothShape.quadraticCurveTo(0, -.04, .239, .05);
+  toothShape.bezierCurveTo(.15, -.09, -.15, -.09, -.239, .05);
+  addMesh(grin, new T.ShapeGeometry(toothShape), whites, 0, 0, .003);
+  const gasp = addMesh(mouth, new T.CircleGeometry(.107, 22), ink, 0, -.015, .001);
+  gasp.scale.y = 1.3;
+  const tongue = addMesh(gasp, new T.CircleGeometry(.064, 16), new T.MeshBasicMaterial({ color: "#db6653" }), 0, -.032, .002);
+  tongue.scale.y = .45;
+  return { eyes, pupils, grin, gasp };
+}
+
 function wrangler() {
   const car = new T.Group();
   const paint = new T.MeshPhysicalMaterial({ color: "#465247", roughness: .48, metalness: .18, clearcoat: .42 });
@@ -102,7 +149,8 @@ function wrangler() {
   addMesh(car, new T.CylinderGeometry(.33, .33, .23, 24).rotateZ(Math.PI / 2), rubber, -1.73, 1.01, 0);
   addMesh(car, new T.CylinderGeometry(.177, .177, .245, 16).rotateZ(Math.PI / 2), metal, -1.74, 1.01, 0);
   car.traverse((part) => { if (part.isMesh) part.castShadow = true; });
-  return { car, wheels };
+  const face = wranglerFace(car);
+  return { car, wheels, face };
 }
 
 function noiseTexture(base, grains, repeatX, repeatY) {
@@ -166,7 +214,7 @@ export function createRunnerScene(canvas, onTexture) {
   scene.fog = new T.Fog("#b5c3b4", 19, 39);
 
   const camera = new T.OrthographicCamera(-8, 8, 3, -3, .1, 55);
-  camera.position.set(4.3, 5.2, 15);
+  camera.position.set(8.7, 4.7, 15);
   camera.lookAt(0, .77, 0);
   scene.add(new T.HemisphereLight("#f4f3e5", "#9d8070", 2));
   const sun = new T.DirectionalLight("#fff1d2", 2.4);
@@ -206,7 +254,7 @@ export function createRunnerScene(canvas, onTexture) {
     tree.scale.set(.9, 1 + (i % 4) * .15, .9);
   }
 
-  const { car, wheels } = wrangler();
+  const { car, wheels, face } = wrangler();
   scene.add(car);
   const puddleShape = new T.Shape();
   puddleShape.moveTo(-.88, 0);
@@ -223,6 +271,9 @@ export function createRunnerScene(canvas, onTexture) {
 
   const pastry = strudel(onTexture);
   scene.add(pastry);
+  const crumbGeometry = new T.IcosahedronGeometry(.06, 0);
+  const crumbMaterial = new T.MeshBasicMaterial({ color: "#f7d185" });
+  const crumbs = Array.from({ length: 10 }, () => addMesh(scene, crumbGeometry, crumbMaterial));
   const world = (x) => (x - 360) * .02;
 
   function resize() {
@@ -236,9 +287,21 @@ export function createRunnerScene(canvas, onTexture) {
     camera.updateProjectionMatrix();
   }
 
-  function draw({ jeepX, obstacleX, jumpHeight, velocity, travel, pastryTaken }) {
+  function draw({ jeepX, obstacleX, jumpHeight, velocity, travel, pastryTaken, mood, pickupTravel }) {
+    const jumping = jumpHeight > 0;
+    const soggy = mood === "soggy";
     car.position.set(world(jeepX), jumpHeight * .02, .23);
-    car.rotation.z = jumpHeight > 0 ? T.MathUtils.clamp(velocity / 1800, -.20, .21) : Math.sin(travel * .045) * .009;
+    car.rotation.z = jumping ? T.MathUtils.clamp(velocity / 1300, -.25, .26) : soggy ? -.13 : Math.sin(travel * .045) * .025;
+    car.scale.set(jumping ? .99 : 1, jumping ? 1 + .16 * Math.min(jumpHeight / 90, 1) : soggy ? .80 : 1, 1);
+    const blinking = !jumping && !soggy && travel % 625 > 602;
+    face.eyes.scale.y = blinking ? .08 : jumping ? 1.12 : 1;
+    face.pupils.forEach((pupil) => {
+      pupil.position.y = soggy ? -.025 : jumping ? .046 : .011;
+      pupil.position.z = .055 + .019 * Math.sin(travel * .014);
+    });
+    face.grin.visible = !soggy;
+    face.grin.scale.y = mood === "snack" ? 1.55 : 1.16;
+    face.gasp.visible = soggy;
     wheels.forEach((wheel) => { wheel.rotation.z = -travel * .052; });
     roadTexture.offset.x = (travel * .0057) % 1;
     for (let i = 0; i < stones.count; i++) {
@@ -255,6 +318,16 @@ export function createRunnerScene(canvas, onTexture) {
     pastry.position.set(puddle.position.x, 1.79 + Math.sin(travel * .018) * .08, .23);
     pastry.rotation.y = .3 + travel * .013;
     pastry.visible = !pastryTaken;
+    const burst = (travel - pickupTravel) / 170;
+    crumbs.forEach((crumb, index) => {
+      crumb.visible = burst >= 0 && burst < 1;
+      if (crumb.visible) {
+        const angle = index * Math.PI / 5;
+        const spread = .3 + burst * 1.2;
+        crumb.position.set(world(jeepX) + Math.cos(angle) * spread, 1.65 + Math.sin(angle) * spread - burst ** 2, .65);
+        crumb.scale.setScalar(1 - burst);
+      }
+    });
     renderer.render(scene, camera);
   }
 

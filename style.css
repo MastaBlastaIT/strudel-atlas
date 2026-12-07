@@ -50,7 +50,10 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 .map-panel { position: relative; min-width: 0; background: var(--ocean); }
 #map { position: absolute; inset: 0; }
 .map-toolbar { display: flex; align-items: start; gap: .4rem; flex-wrap: wrap; position: absolute; z-index: 1; left: .65rem; right: 3.5rem; top: .65rem; pointer-events: none; }
-.map-toolbar button { pointer-events: auto; }
+.map-toolbar button, .map-toolbar select { pointer-events: auto; }
+#basemap { font: inherit; font-size: .8rem; color: var(--ink); }
+#yandex-logo { position: absolute; z-index: 1; bottom: 0; left: 0; }
+#yandex-logo img { display: block; }
 .segmented { display: inline-flex; background: var(--cream); border-radius: 3px; border: 1px solid var(--line); }
 .segmented button, .tool { background: var(--cream); border: 1px solid var(--line); min-height: 39px; padding: .4rem .58rem; border-radius: 3px; font-size: .8rem; }
 .segmented button { border-color: transparent; }
@@ -167,6 +170,21 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 .inspection-intro .inspection-joke { font-style: italic; color: var(--soft-ink); }
 .runner { margin-bottom: clamp(2.5rem, 6vw, 5rem); }
 .runner #runner-help { margin-top: 0; max-width: 62ch; }
+.runner-stage { position: relative; }
+.runner-reaction {
+  position: absolute;
+  top: clamp(.55rem, 2vw, 1.05rem);
+  left: clamp(.55rem, 2vw, 1.05rem);
+  max-width: calc(100% - 1.5rem);
+  margin: 0;
+  padding: .3rem .6rem;
+  color: var(--cream);
+  background: var(--red);
+  border: 2px solid var(--cream);
+  border-radius: 6px 6px 6px 0;
+  font: 750 clamp(.73rem, 2vw, 1.05rem)/1.2 var(--display);
+  pointer-events: none;
+}
 #runner-track {
   display: block;
   width: 100%;
@@ -178,6 +196,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 }
 #runner-track:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 .runner-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .75rem; }
+#runner-sound[aria-pressed=true] { border-color: var(--red); color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
 #runner-status { margin-block: 0; color: var(--soft-ink); }
 .site-guide {
   position: fixed;
