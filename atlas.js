@@ -81,8 +81,7 @@ function showList() {
     button.type = "button";
     button.setAttribute("aria-current", String(stop === selected));
     button.dataset.stop = stop.id;
-    button.innerHTML = `<span class="stop-index" aria-hidden="true">${String(stop.number).padStart(2, "0")}</span>
-      <span><strong>${stop.name}</strong><small>${stop.city}</small></span>
+    button.innerHTML = `<span><strong>${stop.name}</strong><small>${stop.city}</small></span>
       ${visited.has(stop.id) ? '<span aria-label="Попробовано">✓</span>' : ""}`;
     button.onclick = () => {
       select(stop);
@@ -131,66 +130,145 @@ const defaultView = { center: [80, 57], zoom: 2.45, pitch: 0, bearing: 0 };
 let map;
 let markers = [];
 let markerKey = "";
+let expandedGroup = null;
 
 function setMapStatus(message) {
   mapStatus.textContent = message;
   mapStatus.hidden = !message;
 }
 
+function overviewZoom() {
+  return Math.min(defaultView.zoom, 0.98 + Math.log2(mapNode.clientWidth / 352));
+}
+
 function overview() {
   if (!map) return;
+  closeGroup();
   const shown = visibleStops();
   if (shown.length && shown.every((stop) => stop.tier === "alt")) {
     map.easeTo({ center: [37.34, 55.77], zoom: 9, pitch: 0, bearing: 0, duration: reduceMotion.matches ? 0 : 650 });
     return;
   }
-  map.easeTo({ ...defaultView, zoom: mapNode.clientWidth < 560 ? 1.65 : defaultView.zoom, duration: reduceMotion.matches ? 0 : 750 });
+  map.easeTo({ ...defaultView, zoom: overviewZoom(), duration: reduceMotion.matches ? 0 : 750 });
 }
 
 function flyToStop(stop) {
   if (!map) return;
+  closeGroup();
   map.flyTo({ center: stop.coordinates, zoom: 12, pitch: 0, bearing: 0, duration: reduceMotion.matches ? 0 : 900 });
+}
+
+function markerGroups() {
+  const groups = [];
+  for (const stop of visibleStops()) {
+    const point = map.project(stop.coordinates);
+    // On the globe, pins behind the horizon can project close to visible pins.
+    const surface = map.unproject(point);
+    const [lng, lat] = stop.coordinates;
+    const wrappedDelta = ((surface.lng - lng + 180) % 360 + 360) % 360 - 180;
+    const onFront = Math.hypot(wrappedDelta, surface.lat - lat) < 0.25;
+    const group = onFront && groups.find((candidate) => candidate.onFront && candidate.point.dist(point) < 42);
+    if (group) group.stops.push(stop);
+    else groups.push({ id: stop.id, onFront, point, stops: [stop] });
+  }
+  return groups;
+}
+
+function markerButton(label, tier, active) {
+  const button = document.createElement("button");
+  button.className = "pin";
+  button.type = "button";
+  button.dataset.tier = tier;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-current", String(active));
+  return button;
+}
+
+function placePin(stop, zoomOnClick = true) {
+  const pin = markerButton(stop.name, stop.tier, stop === selected);
+  pin.classList.add("pin-place");
+  pin.onclick = (event) => {
+    event.stopPropagation();
+    select(stop, { fly: zoomOnClick && map.getZoom() < 10 });
+    const title = spot.querySelector("h3");
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  };
+  return pin;
+}
+
+function fanOut(anchor, { point, stops: groupedStops }) {
+  const { clientWidth: width, clientHeight: height } = mapNode;
+  const nearEdge = Math.min(point.x, width - point.x, point.y - 44, height - point.y - 24) < 78;
+  const heading = Math.atan2(height / 2 - point.y, width / 2 - point.x);
+  const step = nearEdge ? (2 * Math.PI / 3) / (groupedStops.length - 1) : 2 * Math.PI / groupedStops.length;
+  const start = nearEdge ? heading - Math.PI / 3 : 0;
+  const radius = Math.max(54, 23 / Math.sin(step / 2));
+
+  groupedStops.forEach((stop, index) => {
+    const angle = start + step * index;
+    const leg = document.createElement("span");
+    leg.className = "pin-leg";
+    leg.setAttribute("aria-hidden", "true");
+    leg.style.width = `${radius}px`;
+    leg.style.transform = `rotate(${angle}rad)`;
+    const pin = placePin(stop, false);
+    pin.style.left = `${radius * Math.cos(angle)}px`;
+    pin.style.top = `${radius * Math.sin(angle)}px`;
+    anchor.append(leg, pin);
+  });
+}
+
+function closeGroup(restoreFocus = false) {
+  if (!expandedGroup) return;
+  const id = expandedGroup;
+  expandedGroup = null;
+  showMarkers();
+  if (restoreFocus) mapNode.querySelector(`[data-group="${id}"]`)?.focus({ preventScroll: true });
 }
 
 function showMarkers() {
   if (!map) return;
-  const groups = new Map();
-  const closeUp = map.getZoom() >= 10;
-  for (const stop of visibleStops()) {
-    const region = stop.tier === "alt" ? "МО" : stop.city;
-    const key = closeUp ? stop.id : region;
-    const group = groups.get(key) || [];
-    group.push(stop);
-    groups.set(key, group);
-  }
-
-  const key = JSON.stringify([[...groups.values()].map((group) => group.map((stop) => stop.id)), selected?.id]);
+  const groups = markerGroups();
+  if (!groups.some((group) => group.id === expandedGroup && group.stops.length > 1)) expandedGroup = null;
+  const key = JSON.stringify([groups.map((group) => group.stops.map((stop) => stop.id)), selected?.id, expandedGroup]);
   if (key === markerKey) return;
   markerKey = key;
   markers.forEach((marker) => marker.remove());
   markers = [];
 
-  for (const group of groups.values()) {
-    const matching = group.find((stop) => stop === selected);
-    const stop = matching || group[0];
-    const button = document.createElement("button");
-    button.className = "pin";
-    button.type = "button";
-    button.dataset.tier = stop.tier;
-    button.textContent = group.length === 1 ? stop.number : group.length + "×";
-    button.title = group.map((item) => item.name).join(", ");
-    button.setAttribute("aria-label", button.title);
-    button.setAttribute("aria-current", String(Boolean(matching)));
-    button.onclick = () => {
-      if (group.length === 1) {
-        select(stop, { fly: map.getZoom() < 10 });
-        spot.querySelector("h3").setAttribute("tabindex", "-1");
-        spot.querySelector("h3").focus({ preventScroll: true });
-      } else {
-        flyToStop(stop);
+  for (const group of groups) {
+    const [first] = group.stops;
+    const anchor = document.createElement("div");
+    anchor.className = "pin-anchor";
+    if (group.stops.length === 1) {
+      anchor.append(placePin(first));
+    } else {
+      const open = expandedGroup === group.id;
+      const names = group.stops.map((stop) => stop.name).join(", ");
+      const cluster = markerButton(`${group.stops.length} заведения: ${names}`, first.tier, group.stops.includes(selected));
+      cluster.classList.add("pin-cluster");
+      cluster.textContent = group.stops.length;
+      cluster.dataset.group = group.id;
+      cluster.setAttribute("aria-expanded", String(open));
+      cluster.onclick = (event) => {
+        event.stopPropagation();
+        if (open) {
+          closeGroup(true);
+          return;
+        }
+        expandedGroup = group.id;
+        showMarkers();
+        mapNode.querySelector(`[data-group="${group.id}"]`)?.focus({ preventScroll: true });
+      };
+      anchor.append(cluster);
+      if (open) {
+        anchor.classList.add("pin-expanded");
+        fanOut(anchor, group);
       }
-    };
-    markers.push(new maplibregl.Marker({ element: button }).setLngLat(stop.coordinates).addTo(map));
+    }
+    markers.push(new maplibregl.Marker({ element: anchor }).setLngLat(first.coordinates).addTo(map));
   }
 }
 
@@ -199,7 +277,7 @@ function initMap() {
     map = new maplibregl.Map({
       container: mapNode,
       ...defaultView,
-      zoom: mapNode.clientWidth < 560 ? 1.65 : defaultView.zoom,
+      zoom: overviewZoom(),
       cooperativeGestures: true,
       dragRotate: false,
       maxPitch: 0,
@@ -234,7 +312,19 @@ function initMap() {
   map.on("sourcedata", (event) => {
     if (event.sourceId === "streets" && event.isSourceLoaded) setMapStatus("");
   });
-  map.on("zoomend", showMarkers);
+  map.on("movestart", (event) => {
+    if (event.originalEvent) closeGroup();
+  });
+  map.on("moveend", showMarkers);
+  map.on("click", (event) => {
+    if (!event.originalEvent.target.closest(".pin-anchor")) closeGroup();
+  });
+  mapNode.closest(".atlas-layout").addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && expandedGroup) {
+      event.preventDefault();
+      closeGroup(true);
+    }
+  });
   map.once("load", () => {
     showMarkers();
     if (pickedFromURL()) flyToStop(selected);
@@ -243,6 +333,7 @@ function initMap() {
   for (const button of projectionButtons) {
     button.onclick = () => {
       if (!map.isStyleLoaded()) return;
+      closeGroup();
       map.setProjection({ type: button.dataset.projection });
       projectionButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
       if (map.getZoom() >= 10) overview();

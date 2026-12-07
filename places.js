@@ -12,5 +12,5 @@ const places = [
 
 const stops = places.map(([tier, city, name, address, dish, evidence, format, lat, lng, yandex, gis, source], index) => ({
   id: ["motsart", "miasin", "sibirochka", "poetomu-piter", "shtakenshneyder", "asador", "lilas", "vertuta", "polobok"][index],
-  number: index + 1, tier, city, name, address, dish, evidence, format, coordinates: [lng, lat], yandex, gis, source,
+  tier, city, name, address, dish, evidence, format, coordinates: [lng, lat], yandex, gis, source,
 }));
