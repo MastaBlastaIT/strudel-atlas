@@ -19,7 +19,7 @@
 <body>
   <header class="masthead wrap">
     <a class="wordmark" href="#top">Штрудельный атлас</a>
-    <nav aria-label="Разделы"><a href="#atlas">Карта</a><a href="#quiz">Викторина</a></nav>
+    <nav aria-label="Разделы"><a href="#atlas">Карта</a><a href="#quiz">Викторина</a><a href="#inspection">Инспекция</a></nav>
   </header>
   <main id="top" class="wrap">
     <section class="hero" aria-labelledby="title">
@@ -78,6 +78,29 @@
         <div id="question"></div>
         <p id="feedback" aria-live="polite"></p>
         <button id="next-question" class="primary" type="button" hidden>Дальше <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="inspection" class="inspection section" aria-labelledby="inspection-title">
+      <div class="inspection-intro">
+        <h2 id="inspection-title">Штрудельная инспекция</h2>
+        <blockquote>"Нет штруделя – закрыть!"</blockquote>
+        <p class="rule-author">Правило водителя уникального джипа</p>
+        <p>Проверь три вымышленных кафе. Засчитывается штрудель, который можно заказать сегодня.</p>
+      </div>
+      <div class="inspection-docket">
+        <p id="inspection-round" class="eyebrow"></p>
+        <h3 id="inspection-cafe" tabindex="-1"></h3>
+        <p id="inspection-menu"></p>
+        <div id="inspection-choices" class="actions">
+          <button type="button" class="tool" data-verdict="open">Оставить открытым</button>
+          <button type="button" class="primary" data-verdict="close">Закрыть!</button>
+        </div>
+        <div class="inspection-ruling" aria-live="polite">
+          <strong id="inspection-stamp" hidden></strong>
+          <p id="inspection-feedback"></p>
+        </div>
+        <button id="inspection-next" class="text-btn" type="button" hidden>Следующее кафе →</button>
       </div>
     </section>
   </main>

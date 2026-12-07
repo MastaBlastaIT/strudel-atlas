@@ -322,3 +322,79 @@ initMap();
 render();
 showQuestion();
 if (pickedFromURL()) requestAnimationFrame(() => byId("atlas").scrollIntoView());
+
+const inspectionCases = [
+  {
+    cafe: 'Кафе "Яблочная отмазка"',
+    menu: "Яблочный пирог, чай с корицей и обещание, что штрудель скоро появится.",
+    verdict: "close",
+    ruling: "Закрыто до первой выпечки",
+    note: "Обещание в меню есть. Штруделя в меню нет.",
+  },
+  {
+    cafe: 'Кафе "Тонкое дело"',
+    menu: "Венский яблочный штрудель со сливками. Только что из печи, осталось три порции.",
+    verdict: "open",
+    ruling: "Допущено к чаепитию",
+    note: "Штрудель в наличии. Инспектор берёт контрольную порцию.",
+  },
+  {
+    cafe: 'Кафе "Отложите кусочек"',
+    menu: "Вишнёвый штрудель с мороженым. Официант сообщает: последнюю порцию съели пять минут назад.",
+    verdict: "close",
+    ruling: "Закрыто до следующей партии",
+    note: "Пустая витрина. Последний кусочек проходит по делу как вещдок.",
+  },
+];
+
+const verdictButtons = [...document.querySelectorAll("[data-verdict]")];
+const inspectionChoices = byId("inspection-choices");
+const inspectionTitle = byId("inspection-cafe");
+const inspectionNext = byId("inspection-next");
+const inspectionStamp = byId("inspection-stamp");
+const inspectionFeedback = byId("inspection-feedback");
+let caseIndex = 0;
+let correctVerdicts = 0;
+
+function showInspection(moveFocus = false) {
+  const current = inspectionCases[caseIndex];
+  byId("inspection-round").textContent = current ? `Проверка ${caseIndex + 1} из ${inspectionCases.length}` : "Итоги рейда";
+  inspectionTitle.textContent = current ? current.cafe : `${correctVerdicts} из ${inspectionCases.length} по уставу`;
+  byId("inspection-menu").textContent = current ? current.menu : "Протокол составлен. Водитель уникального джипа уехал на контрольное чаепитие.";
+  inspectionStamp.hidden = true;
+  inspectionStamp.textContent = "";
+  inspectionFeedback.textContent = "";
+  inspectionChoices.hidden = !current;
+  inspectionNext.hidden = Boolean(current);
+  inspectionNext.textContent = current ? "Следующее кафе →" : "Повторить рейд ↻";
+  verdictButtons.forEach((button) => { button.disabled = false; });
+  if (moveFocus) inspectionTitle.focus();
+}
+
+for (const button of verdictButtons) {
+  button.onclick = () => {
+    const current = inspectionCases[caseIndex];
+    const correct = button.dataset.verdict === current.verdict;
+    if (correct) correctVerdicts++;
+    verdictButtons.forEach((choice) => { choice.disabled = true; });
+    inspectionStamp.dataset.verdict = current.verdict;
+    inspectionStamp.textContent = current.ruling;
+    inspectionStamp.hidden = false;
+    inspectionFeedback.textContent = (correct ? "По уставу! " : "Инспектор возражает. ") + current.note;
+    inspectionNext.textContent = caseIndex === inspectionCases.length - 1 ? "Подвести итоги →" : "Следующее кафе →";
+    inspectionNext.hidden = false;
+    inspectionNext.focus();
+  };
+}
+
+inspectionNext.onclick = () => {
+  if (caseIndex === inspectionCases.length) {
+    caseIndex = 0;
+    correctVerdicts = 0;
+  } else {
+    caseIndex++;
+  }
+  showInspection(true);
+};
+
+showInspection();
