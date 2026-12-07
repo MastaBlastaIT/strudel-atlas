@@ -133,12 +133,14 @@ const yandexBrowserKey = globalThis.strudelMapConfig?.yandexBrowserKey?.trim();
 const basemaps = {
   osm: {
     tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    tileSize: 256,
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   },
 };
 if (yandexBrowserKey) {
   basemaps.yandex = {
-    tiles: [`https://tiles.api-maps.yandex.ru/v1/tiles/?projection=web_mercator&x={x}&y={y}&z={z}&lang=ru_RU&l=map&apikey=${encodeURIComponent(yandexBrowserKey)}`],
+    tiles: [`https://tiles.api-maps.yandex.ru/v1/tiles/?projection=web_mercator&x={x}&y={y}&z={z}&scale=2&lang=ru_RU&l=map&apikey=${encodeURIComponent(yandexBrowserKey)}`],
+    tileSize: 512,
     attribution: '<a href="https://yandex.ru/legal/maps_termsofuse/">Условия Яндекс Карт</a>',
   };
 }
@@ -154,17 +156,21 @@ let map;
 let markers = [];
 let markerKey = "";
 let expandedGroup = null;
+let projection = "globe";
+let globeOverviewPending = false;
+let fallbackNotice = "";
+let tileWaitTimer;
 
 function setMapStatus(message) {
   mapStatus.textContent = message;
   mapStatus.hidden = !message;
 }
 
-function basemapStyle(projection = "globe") {
+function basemapStyle() {
   return {
     version: 8,
     projection: { type: projection },
-    sources: { streets: { type: "raster", tileSize: 256, ...basemaps[basemap] } },
+    sources: { streets: { type: "raster", ...basemaps[basemap] } },
     layers: [
       { id: "paper", type: "background", paint: { "background-color": "#ddebe5" } },
       { id: "streets", type: "raster", source: "streets", paint: { "raster-saturation": basemap === "osm" ? -0.46 : 0 } },
@@ -178,16 +184,38 @@ function showBasemap() {
   yandexLogo.hidden = basemap !== "yandex";
 }
 
-function switchBasemap(provider) {
+function switchBasemap(provider, notice = "") {
   if (provider === basemap || !Object.hasOwn(basemaps, provider)) return;
-  const projection = projectionButtons.find((button) => button.getAttribute("aria-pressed") === "true").dataset.projection;
+  stopTileWait();
   basemap = provider;
+  fallbackNotice = notice;
+  setMapStatus(notice);
   showBasemap();
-  map.setStyle(basemapStyle(projection), { diff: false });
+  map.setStyle(basemapStyle(), { diff: false });
+}
+
+function stopTileWait() {
+  clearTimeout(tileWaitTimer);
+  tileWaitTimer = undefined;
+}
+
+function watchTileWait() {
+  if (basemap !== "yandex" || tileWaitTimer !== undefined || map.isMoving()) return;
+  tileWaitTimer = setTimeout(() => {
+    tileWaitTimer = undefined;
+    if (basemap === "yandex" && map.getSource("streets") && !map.isSourceLoaded("streets")) {
+      switchBasemap("osm", "Яндекс не ответил вовремя. Открыли OpenStreetMap.");
+    }
+  }, 6500);
 }
 
 function overviewZoom() {
   return Math.min(defaultView.zoom, 0.98 + Math.log2(mapNode.clientWidth / 352));
+}
+
+function cameraTo(view, duration) {
+  if (basemap === "yandex" || reduceMotion.matches) map.jumpTo(view);
+  else map.easeTo({ ...view, duration });
 }
 
 function overview() {
@@ -195,16 +223,31 @@ function overview() {
   closeGroup();
   const shown = visibleStops();
   if (shown.length && shown.every((stop) => stop.tier === "alt")) {
-    map.easeTo({ center: [37.34, 55.77], zoom: 9, pitch: 0, bearing: 0, duration: reduceMotion.matches ? 0 : 650 });
+    cameraTo({ center: [37.34, 55.77], zoom: 9, pitch: 0, bearing: 0 }, 650);
     return;
   }
-  map.easeTo({ ...defaultView, zoom: overviewZoom(), duration: reduceMotion.matches ? 0 : 750 });
+  cameraTo({ ...defaultView, zoom: overviewZoom() }, 750);
 }
 
 function flyToStop(stop) {
   if (!map) return;
   closeGroup();
-  map.flyTo({ center: stop.coordinates, zoom: Math.max(12, map.getZoom()), pitch: 0, bearing: 0, duration: reduceMotion.matches ? 0 : 900 });
+  const view = { center: stop.coordinates, zoom: Math.max(12, map.getZoom()), pitch: 0, bearing: 0 };
+  // Jump directly to the destination on Yandex to avoid loading intermediate tiles.
+  if (basemap === "yandex" || reduceMotion.matches) map.jumpTo(view);
+  else map.flyTo({ ...view, duration: 900 });
+}
+
+function applyProjection() {
+  // Style metadata is ready before the tile source finishes loading.
+  const current = map.getProjection();
+  if (!current) return;
+  if (current.type !== projection) map.setProjection({ type: projection });
+  if (globeOverviewPending) {
+    globeOverviewPending = false;
+    cameraTo({ ...defaultView, zoom: overviewZoom() }, 750);
+  }
+  showMarkers();
 }
 
 function markerGroups() {
@@ -349,20 +392,37 @@ function initMap() {
     try { localStorage.setItem(basemapPreference, choice); } catch { /* The current choice still works. */ }
   };
   map.on("error", (event) => {
-    if (basemap === "yandex" && [401, 403, 429].includes(event.error?.status)) {
-      switchBasemap("osm");
-      setMapStatus("Яндекс Карты недоступны. Открыли OpenStreetMap.");
-    } else {
+    const status = event.error?.status;
+    if (basemap === "yandex" && status === 429) {
+      switchBasemap("osm", "Лимит тайлов Яндекса. Открыли OpenStreetMap.");
+    } else if (basemap === "yandex" && [401, 403].includes(status)) {
+      switchBasemap("osm", "Яндекс отклонил запрос. Открыли OpenStreetMap.");
+    } else if (!fallbackNotice) {
       setMapStatus("Часть карты недоступна. Адреса и ссылки есть в списке.");
     }
   });
+  map.on("style.load", () => {
+    applyProjection();
+    watchTileWait();
+  });
+  map.on("sourcedataloading", (event) => {
+    if (event.sourceId === "streets") watchTileWait();
+  });
   map.on("sourcedata", (event) => {
-    if (event.sourceId === "streets" && event.isSourceLoaded) setMapStatus("");
+    if (event.sourceId === "streets" && event.isSourceLoaded) {
+      stopTileWait();
+      if (!fallbackNotice) setMapStatus("");
+    }
   });
   map.on("movestart", (event) => {
+    stopTileWait();
     if (event.originalEvent) closeGroup();
   });
-  map.on("moveend", showMarkers);
+  map.on("moveend", () => {
+    showMarkers();
+    watchTileWait();
+  });
+  map.on("projectiontransition", showMarkers);
   map.on("click", (event) => {
     if (!event.originalEvent.target.closest(".pin-anchor")) closeGroup();
   });
@@ -379,11 +439,11 @@ function initMap() {
 
   for (const button of projectionButtons) {
     button.onclick = () => {
-      if (!map.isStyleLoaded()) return;
       closeGroup();
-      map.setProjection({ type: button.dataset.projection });
+      projection = button.dataset.projection;
+      globeOverviewPending = projection === "globe" && map.getZoom() > 5;
       projectionButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-      if (map.getZoom() >= 10) overview();
+      applyProjection();
     };
   }
   byId("overview").onclick = overview;
