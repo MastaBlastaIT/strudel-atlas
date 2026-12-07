@@ -25,33 +25,30 @@ function bevelBox(width, height, depth, radius = .045) {
 }
 
 function wranglerFace(car) {
-  const windshield = new T.Group();
-  windshield.position.set(.602, 1.34, 0);
-  windshield.rotation.z = .10;
-  car.add(windshield);
   const eyes = new T.Group();
-  windshield.add(eyes);
+  eyes.position.set(1.681, 1.004, 0);
+  car.add(eyes);
   const whites = new T.MeshBasicMaterial({ color: "#fff2ce" });
   const ink = new T.MeshBasicMaterial({ color: "#211b18" });
   const iris = new T.MeshBasicMaterial({ color: "#8d572d" });
   const sphere = new T.SphereGeometry(1, 16, 10);
-  const browGeometry = bevelBox(.041, .033, .25, .010);
+  const housing = new T.CylinderGeometry(.148, .148, .046, 22).rotateZ(Math.PI / 2);
+  const rim = new T.TorusGeometry(.137, .012, 8, 24).rotateY(Math.PI / 2);
+  const bezel = surface("#60665b", .58);
   const pupils = [];
-  const brows = [];
-  for (const side of [-1, 1]) {
-    const z = side * .222;
+  for (const z of [-.46, .46]) {
+    addMesh(car, housing, ink, 1.665, eyes.position.y, z);
+    addMesh(car, rim, bezel, 1.698, eyes.position.y, z);
     const eye = new T.Group();
-    eye.position.set(.012, 0, z);
+    eye.position.z = z;
     eyes.add(eye);
-    addMesh(eye, sphere, ink).scale.set(.038, .184, .207);
-    addMesh(eye, sphere, whites, .025, 0).scale.set(.051, .155, .181);
+    addMesh(eye, sphere, whites, .021).scale.set(.043, .120, .121);
     const pupil = new T.Group();
-    pupil.position.set(.068, .010, .025);
+    pupil.position.set(.056, .010, .02);
     eye.add(pupil);
-    addMesh(pupil, sphere, iris).scale.set(.021, .091, .082);
-    addMesh(pupil, sphere, ink, .014).scale.set(.016, .060, .052);
-    addMesh(pupil, sphere, whites, .028, .032, .023).scale.set(.009, .021, .017);
-    brows.push(addMesh(windshield, browGeometry, ink, .056, .161, z));
+    addMesh(pupil, sphere, iris).scale.set(.018, .073, .065);
+    addMesh(pupil, sphere, ink, .012).scale.set(.015, .048, .045);
+    addMesh(pupil, sphere, whites, .024, .023, .017).scale.set(.008, .016, .014);
     pupils.push(pupil);
   }
 
@@ -75,7 +72,7 @@ function wranglerFace(car) {
   gasp.scale.y = 1.3;
   const tongue = addMesh(gasp, new T.CircleGeometry(.064, 16), new T.MeshBasicMaterial({ color: "#db6653" }), 0, -.032, .002);
   tongue.scale.y = .45;
-  return { eyes, pupils, brows, grin, gasp };
+  return { eyes, pupils, grin, gasp };
 }
 
 function wrangler() {
@@ -85,7 +82,6 @@ function wrangler() {
   const rubber = surface("#232623", .95);
   const metal = surface("#626760", .52);
   const glass = new T.MeshPhysicalMaterial({ color: "#27353a", roughness: .24, clearcoat: .8 });
-  const light = new T.MeshStandardMaterial({ color: "#fff1bd", emissive: "#c7843b", emissiveIntensity: .28 });
   const tail = surface("#943b2b", .36);
   const recovery = surface("#b84830", .57);
   const amber = surface("#dc953e", .38);
@@ -111,8 +107,6 @@ function wrangler() {
     box(.034, .25, .043, trim, 1.668, .985, i * .083, .009);
   }
   for (const z of [-.46, .46]) {
-    const lampGeometry = new T.CylinderGeometry(.104, .104, .028, 20).rotateZ(Math.PI / 2);
-    addMesh(car, lampGeometry, light, 1.664, 1.003, z);
     addMesh(car, towLoop, recovery, 1.79, .545, z);
     box(.111, .049, .026, amber, 1.39, .87, Math.sign(z) * .626, .010);
     box(.075, .14, .14, tail, -1.62, .97, z, .015);
@@ -313,15 +307,10 @@ export function createRunnerScene(canvas, onTexture) {
     car.scale.set(jumping ? .99 : 1, jumping ? 1 + .16 * Math.min(jumpHeight / 90, 1) : soggy ? .80 : 1, 1);
     const excited = jumping || mood === "snack";
     const blinking = idleBlink || (!jumping && !soggy && travel % 625 > 602);
-    face.eyes.scale.y = blinking ? .09 : excited ? 1.10 : soggy ? .82 : 1;
+    face.eyes.scale.y = blinking ? .09 : excited ? 1.07 : soggy ? .78 : 1;
     face.pupils.forEach((pupil) => {
-      pupil.position.y = soggy ? -.024 : jumping ? .036 : .011;
-      pupil.position.z = .036 + .026 * Math.sin(travel * .014);
-    });
-    face.brows.forEach((brow, index) => {
-      const side = index ? 1 : -1;
-      brow.position.y = excited ? .205 : soggy ? .144 : .161 + index * .026;
-      brow.rotation.x = side * (excited ? -.10 : soggy ? .33 : .20);
+      pupil.position.y = soggy ? -.019 : jumping ? .023 : .008;
+      pupil.position.z = .023 + .015 * Math.sin(travel * .014);
     });
     face.grin.visible = !soggy;
     face.grin.scale.y = mood === "snack" ? 1.55 : 1.16;
