@@ -1,7 +1,7 @@
 "use strict";
 
 {
-  const canvas = document.getElementById("runner-track");
+  let canvas = document.getElementById("runner-track");
   const ctx = canvas.getContext("2d");
   const runner = document.getElementById("runner");
   const action = document.getElementById("runner-action");
@@ -22,6 +22,8 @@
   let velocity = 0;
   let puddleX = width - 95;
   let pastryTaken = false;
+  let travel = 0;
+  let scene;
   let frameId;
   let lastTime;
 
@@ -37,6 +39,10 @@
   }
 
   function paint() {
+    if (scene) {
+      scene.draw({ jeepX, obstacleX: puddleX, jumpHeight, velocity, travel, pastryTaken });
+      return;
+    }
     box("#ece2c7", 0, 0, width, height);
     ctx.fillStyle = "#d1a35c";
     ctx.beginPath();
@@ -105,6 +111,7 @@
     lastTime = now;
     const speed = 305 + Math.min(collected * 17, 200);
     const previousX = puddleX;
+    travel += speed * dt;
     puddleX -= speed * dt;
     if (dt > 0) {
       jumpHeight = Math.max(0, jumpHeight + velocity * dt);
@@ -150,6 +157,7 @@
       velocity = 0;
       puddleX = width - 95;
       pastryTaken = false;
+      travel = 0;
       updateScore();
     }
     resume();
@@ -167,7 +175,9 @@
   if (ctx) {
     jeep.onload = paint;
     jeep.src = "./assets/wrangler.webp";
-    canvas.addEventListener("click", activate);
+    runner.addEventListener("click", (event) => {
+      if (event.target === canvas) activate();
+    });
     runner.addEventListener("keydown", (event) => {
       if (event.key === "ArrowUp" || (event.code === "Space" && event.target === canvas)) {
         event.preventDefault();
@@ -185,6 +195,30 @@
     new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) pauseRun();
     }).observe(runner);
+    const sceneLoader = new IntersectionObserver(async ([entry]) => {
+      if (!entry.isIntersecting) return;
+      sceneLoader.disconnect();
+      try {
+        const { createRunnerScene } = await import("./runner-scene.js");
+        const nextCanvas = canvas.cloneNode(false);
+        const nextScene = createRunnerScene(nextCanvas, paint);
+        const focused = document.activeElement === canvas;
+        canvas.replaceWith(nextCanvas);
+        canvas = nextCanvas;
+        scene = nextScene;
+        canvas.dataset.renderMode = "3d";
+        const fit = () => {
+          scene.resize();
+          paint();
+        };
+        new ResizeObserver(fit).observe(canvas);
+        fit();
+        if (focused) canvas.focus({ preventScroll: true });
+      } catch {
+        // The 2D track remains playable when WebGL or the module is unavailable.
+      }
+    }, { rootMargin: "200px" });
+    sceneLoader.observe(canvas);
     paint();
     updateScore();
   } else {

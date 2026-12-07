@@ -170,8 +170,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 #runner-track {
   display: block;
   width: 100%;
-  max-height: 340px;
-  object-fit: fill;
+  height: clamp(215px, 29vw, 380px);
   background: var(--ocean);
   border: 1px solid var(--line);
   cursor: pointer;
@@ -180,26 +179,57 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 #runner-track:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 .runner-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .75rem; }
 #runner-status { margin-block: 0; color: var(--soft-ink); }
-.jeep-guide, .site-guide {
-  position: fixed;
-  bottom: max(.8rem, env(safe-area-inset-bottom));
-  z-index: 4;
-}
 .site-guide {
-  left: max(.75rem, env(safe-area-inset-left));
-  width: min(390px, calc(100vw - 1.5rem));
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   color: var(--ink);
+  background: transparent;
+  overflow: hidden;
+}
+.site-guide::backdrop { background: transparent; }
+#guide-spotlight {
+  position: absolute;
+  border-radius: 6px;
+  outline: 3px solid var(--gold);
+  box-shadow: 0 0 0 150vmax oklch(15% .026 40 / .72);
+  pointer-events: none;
+}
+#guide-spotlight.guide-offscreen { inset: 0 !important; width: auto !important; height: auto !important; outline: 0; background: oklch(15% .026 40 / .72); }
+.guide-card {
+  position: absolute;
+  width: min(350px, calc(100vw - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
   background: var(--cream);
-  border: 1px solid var(--red);
+  border: 1px solid var(--line);
   padding: clamp(.85rem, 3vw, 1.25rem);
-  box-shadow: 0 .4rem 1.5rem #24181024;
+  box-shadow: 0 .4rem 1.5rem #24181036;
 }
 .site-guide h2 { font-size: clamp(1.35rem, 4vw, 1.9rem); }
 .site-guide h2:focus { outline: none; }
 .site-guide .eyebrow { color: var(--red); }
 .site-guide #guide-copy { margin-block: .6rem .8rem; }
-.guide-highlight { outline: 2px dashed var(--red); outline-offset: 4px; scroll-margin-top: 1.25rem; }
-.jeep-guide { right: max(.65rem, env(safe-area-inset-right)); }
+#guide-skip { float: right; min-height: 32px; padding: 0; font-size: .79rem; }
+.jeep-guide, .jeep-nudge { position: fixed; right: max(.65rem, env(safe-area-inset-right)); z-index: 4; }
+.jeep-guide { bottom: max(.8rem, env(safe-area-inset-bottom)); }
+.jeep-nudge {
+  bottom: calc(max(.8rem, env(safe-area-inset-bottom)) + clamp(69px, 8vw, 100px));
+  max-width: 13.5rem;
+  margin: 0;
+  padding: .55rem .8rem;
+  border: 1px solid var(--line);
+  background: var(--cream);
+  box-shadow: 0 .2rem .7rem #24181024;
+  font: 750 .96rem/1.35 var(--display);
+  pointer-events: none;
+}
 .jeep-guide summary {
   display: flex;
   flex-direction: column;
@@ -239,7 +269,6 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 .jeep-bubble a { display: block; padding-block: .28rem; font-size: .87rem; }
 
 @media (max-width: 670px) {
-  #runner-track { min-height: 154px; }
   .runner p { font-size: .9rem; }
   .runner-controls { padding-right: 4.6rem; }
 }

@@ -131,14 +131,16 @@
       <a href="#runner">Рейд на Wrangler</a>
     </div>
   </details>
-  <aside id="site-guide" class="site-guide" role="dialog" aria-labelledby="guide-title" aria-describedby="guide-copy" hidden>
-    <p id="guide-step" class="eyebrow"></p>
-    <h2 id="guide-title" tabindex="-1"></h2>
-    <p id="guide-copy"></p>
-    <div class="actions">
-      <button id="guide-next" type="button" class="primary">Дальше →</button>
+  <p id="jeep-nudge" class="jeep-nudge" aria-hidden="true" hidden>Эй, дружище! Погнали за штруделем?</p>
+  <dialog id="site-guide" class="site-guide" aria-labelledby="guide-title" aria-describedby="guide-copy">
+    <div id="guide-spotlight" aria-hidden="true"></div>
+    <div id="guide-card" class="guide-card">
       <button id="guide-skip" type="button" class="text-btn">Пропустить</button>
+      <p id="guide-step" class="eyebrow"></p>
+      <h2 id="guide-title" tabindex="-1"></h2>
+      <p id="guide-copy"></p>
+      <button id="guide-next" type="button" class="primary">Дальше →</button>
     </div>
-  </aside>
+  </dialog>
 </body>
 </html>
