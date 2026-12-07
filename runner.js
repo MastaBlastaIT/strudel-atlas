@@ -4,21 +4,32 @@
   const runner = document.getElementById("runner");
   const standalone = runner.hasAttribute("data-standalone");
   const heading = standalone ? "h1" : "h2";
+  const icons = {
+    play: '<path d="m8 5 12 7-12 7z"/>',
+    jump: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+    pause: '<path d="M9 5v14m6-14v14"/>',
+    replay: '<path d="M5 11a7 7 0 1 1 2 6m-2-6V6m0 5h5"/>',
+    sound: '<path d="M4 10v4h4l4 4V6l-4 4zm12-1.5a5 5 0 0 1 0 7m2.5-9a8 8 0 0 1 0 11"/>',
+    mute: '<path d="M4 10v4h4l4 4V6l-4 4zm12 0 4 4m0-4-4 4"/>',
+    horn: '<path d="M4 13v-2l10-4v10zm3 1 1 4h3m6-9 3-2m-3 5h4m-4 3 3 2"/>',
+  };
+  const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
   runner.innerHTML = `
       <div class="section-heading">
         <${heading} id="runner-title">Рейд за штруделями</${heading}>
         <p id="runner-score" class="progress">Штруделей: 0</p>
       </div>
-      <p id="runner-help">Wrangler едет за десертом. Прыгай через лужи и забирай штрудели над ними. Пробел, ↑ или тап по трассе.</p>
+      <p id="runner-help">Перепрыгивай лужи и забирай штрудели. <kbd>Пробел</kbd>, <kbd>↑</kbd> или нажатие в любом месте трассы.</p>
       <div class="runner-stage">
         <canvas id="runner-track" width="720" height="245" tabindex="0" aria-label="Трасса джипа" aria-describedby="runner-help"></canvas>
         <p id="runner-reaction" class="runner-reaction" aria-hidden="true">Когда обэд?</p>
         <span id="runner-render-state" class="runner-render-state" role="status" hidden></span>
       </div>
       <div class="runner-controls">
-        <button id="runner-action" class="primary" type="button">Поехали!</button>
-        <button id="runner-pause" class="tool" type="button" hidden>Пауза</button>
-        <button id="runner-sound" class="tool" type="button" aria-pressed="false" hidden>Бипы</button>
+        <button id="runner-action" class="runner-control primary" type="button">${icon("play")}<span>Поехали!</span></button>
+        <button id="runner-pause" class="runner-control tool" type="button" hidden>${icon("pause")}<span>Пауза</span></button>
+        <button id="runner-sound" class="runner-control tool" type="button" aria-pressed="false" hidden>${icon("mute")}<span>Звук</span></button>
+        <button id="runner-horn" class="runner-control tool" type="button" hidden>${icon("horn")}<span>Посигналить</span></button>
         ${standalone ? "" : '<a class="runner-permalink" href="./game.html">Открыть игру отдельно ↗</a>'}
         <p id="runner-status" role="status"></p>
       </div>
@@ -26,12 +37,14 @@
   let canvas = document.getElementById("runner-track");
   const ctx = canvas.getContext("2d");
   const action = document.getElementById("runner-action");
+  const stage = runner.querySelector(".runner-stage");
   const pause = document.getElementById("runner-pause");
   const status = document.getElementById("runner-status");
   const score = document.getElementById("runner-score");
   const reaction = document.getElementById("runner-reaction");
   const renderState = document.getElementById("runner-render-state");
   const sound = document.getElementById("runner-sound");
+  const horn = document.getElementById("runner-horn");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const jeep = new Image();
   const ground = 190;
@@ -41,9 +54,22 @@
   const bestKey = "strudel-atlas:runner-best";
   const departures = [
     "Обед в двенадцать. Кто не успевает, может поехать поездом.",
-    "Можно в Кондуки. Давно уже ору про них.",
+    "Можно в Кондуки. Давно про них говорю.",
     "В Казань надо дней пять. Два из них дорога.",
     "Я повезу хоть в Крым. За руль никого не пущу.",
+    "Если застрянем, достану лебёдку.",
+    "В Серебряный бор можно. Только на пару часов.",
+    "В Ростове можно переночевать. Хостел нашёл, 450 рублей.",
+  ];
+  const stuckLines = [
+    "Вы должны мне за химчистку.",
+    "Так. Достаю лебёдку.",
+    "Я просил без резких движений.",
+  ];
+  const hornLines = [
+    "Сигнал работает. Проверили.",
+    "Одного раза было достаточно.",
+    "Ты офигел? Выруби своё говно.",
   ];
 
   let state = "ready";
@@ -58,6 +84,8 @@
   let scene;
   let audio;
   let soundOn = false;
+  let hornCount = 0;
+  let nextManualHonk = 0;
   let pickupTravel = -Infinity;
   let reactionAnimation;
   let frameId;
@@ -126,10 +154,16 @@
     score.textContent = `Штруделей: ${collected}${best ? " · рекорд: " + best : ""}`;
   }
 
-  function honk(notes) {
-    if (!soundOn || audio?.state !== "running") return;
+  async function wakeAudio() {
+    audio ??= new AudioContext();
+    if (audio.state !== "running") await audio.resume();
+    return audio.state === "running";
+  }
+
+  function honk(notes, startsAt = audio?.currentTime) {
+    if (audio?.state !== "running") return;
     notes.forEach((frequency, index) => {
-      const start = audio.currentTime + index * .085;
+      const start = startsAt + index * .085;
       const oscillator = audio.createOscillator();
       const envelope = audio.createGain();
       oscillator.type = "triangle";
@@ -144,7 +178,7 @@
     });
   }
 
-  function speak(line, notes) {
+  function speak(line, notes = []) {
     reaction.textContent = line;
     reactionAnimation?.cancel();
     if (!reducedMotion.matches) {
@@ -154,7 +188,11 @@
         { transform: "scale(1) rotate(0)" },
       ], { duration: 235, easing: "ease-out" });
     }
-    honk(notes);
+    if (soundOn && notes.length) honk(notes);
+  }
+
+  function setAction(label, name) {
+    action.innerHTML = `${icon(name)}<span>${label}</span>`;
   }
 
   function endRun() {
@@ -170,8 +208,8 @@
     }
     updateScore();
     status.textContent = collected ? `Увязли, но штрудели спасены: ${collected}.` : "Увязли! И ни одного штруделя. Закрыть лужу!";
-    speak("Вы должны мне за химчистку.", [246, 147]);
-    action.textContent = "Ещё рейд";
+    speak(stuckLines[(departure - 1) % stuckLines.length], [246, 147]);
+    setAction("Ещё рейд", "replay");
   }
 
   function drawFrame(now) {
@@ -198,7 +236,7 @@
       pickupTravel = travel;
       collected++;
       updateScore();
-      const cheers = ["В машине есть нельзя.", "Вы ещё потолок умудрились испачкать.", "Я взял на двоих. Оба мне."];
+      const cheers = ["В машине есть нельзя.", "Вы ещё потолок умудрились испачкать.", "Я взял на двоих. Оба мне.", "Один на обэд, второй на всякий случай."];
       speak(cheers[(collected - 1) % cheers.length], [392, 523, 659]);
     }
     if (puddleX < -55) {
@@ -212,7 +250,7 @@
   function resume() {
     state = "playing";
     lastTime = undefined;
-    action.textContent = "Прыгнуть";
+    setAction("Прыгнуть", "jump");
     pause.hidden = false;
     status.textContent = "";
     frameId = requestAnimationFrame(drawFrame);
@@ -234,6 +272,8 @@
       pastryTaken = false;
       travel = 0;
       pickupTravel = -Infinity;
+      hornCount = 0;
+      horn.setAttribute("aria-disabled", "false");
       updateScore();
       speak(departures[departure % departures.length], [262, 330, 392]);
       departure++;
@@ -245,7 +285,7 @@
     if (state !== "playing") return;
     state = "paused";
     cancelAnimationFrame(frameId);
-    action.textContent = "Продолжить";
+    setAction("Продолжить", "play");
     status.textContent = "Пауза.";
     pause.hidden = true;
   }
@@ -253,32 +293,53 @@
   if (ctx) {
     jeep.onload = paint;
     jeep.src = "./assets/wrangler.webp";
-    runner.addEventListener("click", (event) => {
-      if (event.target === canvas) activate();
+    stage.addEventListener("click", () => {
+      canvas.focus({ preventScroll: true });
+      activate();
     });
-    runner.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowUp" || (event.code === "Space" && event.target === canvas)) {
-        event.preventDefault();
-        if (!event.repeat) activate();
-      }
+    document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key !== "ArrowUp" && event.key !== " ") return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const focusedGame = target === canvas || target === action;
+      const track = stage.getBoundingClientRect();
+      const onScreen = track.bottom > 0 && track.top < innerHeight;
+      if (!focusedGame && (!onScreen || (!standalone && state !== "playing"))) return;
+      if (!focusedGame && target.closest("a, button, input, select, textarea, summary, dialog, [contenteditable]")) return;
+      event.preventDefault();
+      if (!event.repeat) activate();
     });
     action.onclick = activate;
     if (globalThis.AudioContext) {
       sound.hidden = false;
+      horn.hidden = false;
       sound.onclick = async () => {
-        if (soundOn) {
-          soundOn = false;
-          sound.setAttribute("aria-pressed", "false");
-          return;
-        }
         try {
-          audio ??= new AudioContext();
-          await audio.resume();
-          soundOn = audio.state === "running";
+          soundOn = !soundOn && await wakeAudio();
           sound.setAttribute("aria-pressed", String(soundOn));
+          sound.innerHTML = `${icon(soundOn ? "sound" : "mute")}<span>Звук</span>`;
           if (soundOn) speak("Задолбали со своими КиШ, ДДТ и Сабатоном.", [330, 440]);
         } catch {
-          status.textContent = "Бипы недоступны на этом устройстве.";
+          status.textContent = "Звук недоступен на этом устройстве.";
+        }
+      };
+      horn.onclick = async () => {
+        if (hornCount >= hornLines.length) return;
+        const line = hornLines[hornCount++];
+        speak(line);
+        if (hornCount === hornLines.length) {
+          horn.setAttribute("aria-disabled", "true");
+          status.textContent = "Сигнал заблокирован до нового заезда.";
+        }
+        try {
+          if (await wakeAudio()) {
+            const start = Math.max(audio.currentTime, nextManualHonk);
+            honk([294], start);
+            nextManualHonk = start + .15;
+          }
+        } catch {
+          status.textContent = "Сигнал недоступен на этом устройстве.";
         }
       };
     }

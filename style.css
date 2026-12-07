@@ -172,6 +172,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 .game-page .runner { margin-top: clamp(1.25rem, 5vw, 4rem); }
 .game-page #runner-title { font-size: clamp(2rem, 5.2vw, 4.65rem); }
 .runner #runner-help { margin-top: 0; max-width: 62ch; }
+.runner kbd { display: inline-block; padding: 0 .3em; border: 1px solid var(--line); border-radius: 3px; background: var(--cream); font: 600 .82em var(--body); }
 .runner-stage { position: relative; }
 .runner-reaction {
   position: absolute;
@@ -208,6 +209,22 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 }
 #runner-track:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 .runner-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .75rem; }
+.runner-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 44px;
+  padding: .5rem .68rem;
+  border-radius: 4px;
+  font-size: .86rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.runner-control svg { width: 1.12rem; height: 1.12rem; flex: none; }
+.runner-control.tool { background: transparent; }
+.runner-control.tool:hover:not([aria-disabled=true]) { background: var(--cream); border-color: var(--red); }
+.runner-control[aria-disabled=true] { opacity: .52; cursor: default; }
 .runner-permalink { padding: .3rem .1rem; font-size: .88rem; }
 #runner-sound[aria-pressed=true] { border-color: var(--red); color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
 #runner-status { margin-block: 0; color: var(--soft-ink); }
@@ -302,7 +319,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
 
 @media (max-width: 670px) {
   .runner p { font-size: .9rem; }
-  .runner-controls { padding-right: 4.6rem; }
+  .runner:not([data-standalone]) .runner-controls { padding-right: 4.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .jeep-guide img { transition: none; }
