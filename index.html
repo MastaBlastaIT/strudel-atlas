@@ -17,7 +17,7 @@
   <script defer src="./map-config.js"></script>
   <script defer src="./atlas.js"></script>
   <script defer src="./guide.js"></script>
-  <script defer src="./runner.js"></script>
+  <script defer src="./runner-embed.js"></script>
 </head>
 <body>
   <header class="masthead wrap">
@@ -115,8 +115,9 @@
         <button id="inspection-next" class="text-btn" type="button" hidden>Следующее кафе →</button>
       </div>
     </section>
-    <section id="runner" class="runner section" aria-labelledby="runner-title">
-      <noscript>Для рейда нужен JavaScript.</noscript>
+    <section id="runner" class="runner section" aria-label="Рейд за штруделями">
+      <iframe id="runner-frame" src="../wrangler-rally/?embed=1" title="Рейд за штруделями" loading="lazy"></iframe>
+      <a class="text-btn" href="../wrangler-rally/">Открыть рейд отдельно ↗</a>
     </section>
   </main>
   <footer class="wrap footer"><button id="guide-replay" class="text-btn" type="button">Показать подсказки</button><a href="#top">Наверх ↑</a></footer>
