@@ -9,6 +9,7 @@
   const status = document.getElementById("runner-status");
   const score = document.getElementById("runner-score");
   const reaction = document.getElementById("runner-reaction");
+  const renderState = document.getElementById("runner-render-state");
   const sound = document.getElementById("runner-sound");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const jeep = new Image();
@@ -141,7 +142,7 @@
     }
     updateScore();
     status.textContent = collected ? `Увязли, но штрудели спасены: ${collected}.` : "Увязли! И ни одного штруделя. Закрыть лужу!";
-    speak("ЛУЖА, ПОКАЖИ ЛИЦЕНЗИЮ!", [246, 147]);
+    speak("Вы должны мне за химчистку.", [246, 147]);
     action.textContent = "Ещё рейд";
   }
 
@@ -169,7 +170,7 @@
       pickupTravel = travel;
       collected++;
       updateScore();
-      const cheers = ["ХРУСТЬ! +1 ШТРУДЕЛЬ", "ОПА, СЛОЙ ТЕСТА!", "ЭТО НЕ ТУРБО. ЭТО КОРИЦА!"];
+      const cheers = ["В машине есть нельзя.", "Вы ещё потолок умудрились испачкать.", "Мне ещё один. С собой."];
       speak(cheers[(collected - 1) % cheers.length], [392, 523, 659]);
     }
     if (puddleX < -55) {
@@ -193,7 +194,7 @@
     if (state === "playing") {
       if (jumpHeight === 0 && velocity === 0) {
         velocity = 505;
-        speak("ТЕСТО, ДЕРЖИСЬ!", [349, 440]);
+        speak("Без резких движений.", [349, 440]);
       }
       return;
     }
@@ -206,7 +207,7 @@
       travel = 0;
       pickupTravel = -Infinity;
       updateScore();
-      speak("БИП-БИП. ШТРУДЕЛЬНЫЙ ПАТРУЛЬ!", [262, 330, 392]);
+      speak("Я поеду на машине. За руль никого не пущу.", [262, 330, 392]);
     }
     resume();
   }
@@ -265,6 +266,8 @@
     const sceneLoader = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
       sceneLoader.disconnect();
+      renderState.textContent = "Загружается 3D…";
+      renderState.hidden = false;
       try {
         const { createRunnerScene } = await import("./runner-scene.js");
         const nextCanvas = canvas.cloneNode(false);
@@ -280,9 +283,10 @@
         };
         new ResizeObserver(fit).observe(canvas);
         fit();
+        renderState.hidden = true;
         if (focused) canvas.focus({ preventScroll: true });
       } catch {
-        // The 2D track remains playable when WebGL or the module is unavailable.
+        renderState.textContent = "Режим 2D · 3D недоступно";
       }
     }, { rootMargin: "200px" });
     sceneLoader.observe(canvas);

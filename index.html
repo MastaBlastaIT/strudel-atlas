@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Literata:opsz,wght@7..72,600;7..72,750&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.13.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="./vendor/maplibre-gl/maplibre-gl.css">
   <link rel="stylesheet" href="./style.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.13.0/dist/maplibre-gl.js"></script>
+  <script defer src="./vendor/maplibre-gl/maplibre-gl.js"></script>
   <script defer src="./places.js"></script>
   <script defer src="./map-config.js"></script>
   <script defer src="./atlas.js"></script>
@@ -123,7 +123,8 @@
       <p id="runner-help">Wrangler едет за десертом. Прыгай через лужи и забирай штрудели над ними. Пробел, ↑ или тап по трассе.</p>
       <div class="runner-stage">
         <canvas id="runner-track" width="720" height="245" tabindex="0" aria-label="Трасса джипа" aria-describedby="runner-help"></canvas>
-        <p id="runner-reaction" class="runner-reaction" aria-hidden="true">БИП-БИП. ГДЕ ШТРУДЕЛЬ?</p>
+        <p id="runner-reaction" class="runner-reaction" aria-hidden="true">Когда обэд?</p>
+        <span id="runner-render-state" class="runner-render-state" role="status" hidden></span>
       </div>
       <div class="runner-controls">
         <button id="runner-action" class="primary" type="button">Поехали!</button>

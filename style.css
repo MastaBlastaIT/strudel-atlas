@@ -185,6 +185,16 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
   font: 750 clamp(.73rem, 2vw, 1.05rem)/1.2 var(--display);
   pointer-events: none;
 }
+.runner-render-state {
+  position: absolute;
+  right: .6rem;
+  bottom: .55rem;
+  padding: .18rem .45rem;
+  background: var(--cream);
+  color: var(--soft-ink);
+  font-size: .73rem;
+  pointer-events: none;
+}
 #runner-track {
   display: block;
   width: 100%;
