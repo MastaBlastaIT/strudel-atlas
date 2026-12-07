@@ -25,26 +25,33 @@ function bevelBox(width, height, depth, radius = .045) {
 }
 
 function wranglerFace(car) {
+  const windshield = new T.Group();
+  windshield.position.set(.602, 1.34, 0);
+  windshield.rotation.z = .10;
+  car.add(windshield);
   const eyes = new T.Group();
-  eyes.position.y = 1.15;
-  car.add(eyes);
+  windshield.add(eyes);
   const whites = new T.MeshBasicMaterial({ color: "#fff2ce" });
   const ink = new T.MeshBasicMaterial({ color: "#211b18" });
   const iris = new T.MeshBasicMaterial({ color: "#8d572d" });
   const sphere = new T.SphereGeometry(1, 16, 10);
+  const browGeometry = bevelBox(.041, .033, .25, .010);
   const pupils = [];
-  for (const z of [-.40, .40]) {
+  const brows = [];
+  for (const side of [-1, 1]) {
+    const z = side * .222;
     const eye = new T.Group();
-    eye.position.set(1.63, 0, z);
+    eye.position.set(.012, 0, z);
     eyes.add(eye);
-    addMesh(eye, sphere, ink).scale.set(.083, .215, .194);
-    addMesh(eye, sphere, whites, .039, .015).scale.set(.080, .182, .161);
+    addMesh(eye, sphere, ink).scale.set(.038, .184, .207);
+    addMesh(eye, sphere, whites, .025, 0).scale.set(.051, .155, .181);
     const pupil = new T.Group();
-    pupil.position.set(.103, .012, .03);
+    pupil.position.set(.068, .010, .025);
     eye.add(pupil);
-    addMesh(pupil, sphere, iris).scale.set(.028, .104, .093);
-    addMesh(pupil, sphere, ink, .016).scale.set(.022, .068, .059);
-    addMesh(pupil, sphere, whites, .034, .035, .023).scale.set(.010, .025, .019);
+    addMesh(pupil, sphere, iris).scale.set(.021, .091, .082);
+    addMesh(pupil, sphere, ink, .014).scale.set(.016, .060, .052);
+    addMesh(pupil, sphere, whites, .028, .032, .023).scale.set(.009, .021, .017);
+    brows.push(addMesh(windshield, browGeometry, ink, .056, .161, z));
     pupils.push(pupil);
   }
 
@@ -68,7 +75,7 @@ function wranglerFace(car) {
   gasp.scale.y = 1.3;
   const tongue = addMesh(gasp, new T.CircleGeometry(.064, 16), new T.MeshBasicMaterial({ color: "#db6653" }), 0, -.032, .002);
   tongue.scale.y = .45;
-  return { eyes, pupils, grin, gasp };
+  return { eyes, pupils, brows, grin, gasp };
 }
 
 function wrangler() {
@@ -80,6 +87,8 @@ function wrangler() {
   const glass = new T.MeshPhysicalMaterial({ color: "#27353a", roughness: .24, clearcoat: .8 });
   const light = new T.MeshStandardMaterial({ color: "#fff1bd", emissive: "#c7843b", emissiveIntensity: .28 });
   const tail = surface("#943b2b", .36);
+  const recovery = surface("#b84830", .57);
+  const amber = surface("#dc953e", .38);
   const box = (w, h, d, material, x, y, z, radius = .04) =>
     addMesh(car, bevelBox(w, h, d, radius), material, x, y, z);
 
@@ -93,6 +102,10 @@ function wrangler() {
   box(.22, .2, 1.38, trim, 1.64, .62, 0);
   box(.22, .18, 1.29, trim, -1.60, .62, 0);
   box(.07, .36, .86, paint, 1.62, .96, 0, .02);
+  box(.18, .12, .43, trim, 1.70, .52, 0, .022);
+  box(.09, .060, .32, metal, 1.806, .52, 0, .013);
+  box(.045, .023, .26, trim, 1.859, .522, 0, .007);
+  const towLoop = new T.TorusGeometry(.051, .017, 8, 15).rotateY(Math.PI / 2);
 
   for (let i = -3; i <= 3; i++) {
     box(.034, .25, .043, trim, 1.668, .985, i * .083, .009);
@@ -100,6 +113,8 @@ function wrangler() {
   for (const z of [-.46, .46]) {
     const lampGeometry = new T.CylinderGeometry(.104, .104, .028, 20).rotateZ(Math.PI / 2);
     addMesh(car, lampGeometry, light, 1.664, 1.003, z);
+    addMesh(car, towLoop, recovery, 1.79, .545, z);
+    box(.111, .049, .026, amber, 1.39, .87, Math.sign(z) * .626, .010);
     box(.075, .14, .14, tail, -1.62, .97, z, .015);
     box(.16, .11, .13, trim, .48, 1.2, Math.sign(z) * .69, .02);
   }
@@ -113,6 +128,9 @@ function wrangler() {
     }
     for (const x of [-.73, -.05]) {
       box(.13, .037, .025, trim, x, .99, side * .625, .008);
+    }
+    for (const x of [-.27, .38, 1.36]) {
+      box(.071, .051, .026, trim, x, .82, side * .617, .009);
     }
     for (const axle of [-1.05, 1.07]) {
       const arch = new T.TorusGeometry(.435, .076, 7, 18, Math.PI);
@@ -287,17 +305,23 @@ export function createRunnerScene(canvas, onTexture) {
     camera.updateProjectionMatrix();
   }
 
-  function draw({ jeepX, obstacleX, jumpHeight, velocity, travel, pastryTaken, mood, pickupTravel }) {
+  function draw({ jeepX, obstacleX, jumpHeight, velocity, travel, pastryTaken, mood, pickupTravel, idleBlink }) {
     const jumping = jumpHeight > 0;
     const soggy = mood === "soggy";
     car.position.set(world(jeepX), jumpHeight * .02, .23);
     car.rotation.z = jumping ? T.MathUtils.clamp(velocity / 1300, -.25, .26) : soggy ? -.13 : Math.sin(travel * .045) * .025;
     car.scale.set(jumping ? .99 : 1, jumping ? 1 + .16 * Math.min(jumpHeight / 90, 1) : soggy ? .80 : 1, 1);
-    const blinking = !jumping && !soggy && travel % 625 > 602;
-    face.eyes.scale.y = blinking ? .08 : jumping ? 1.12 : 1;
+    const excited = jumping || mood === "snack";
+    const blinking = idleBlink || (!jumping && !soggy && travel % 625 > 602);
+    face.eyes.scale.y = blinking ? .09 : excited ? 1.10 : soggy ? .82 : 1;
     face.pupils.forEach((pupil) => {
-      pupil.position.y = soggy ? -.025 : jumping ? .046 : .011;
-      pupil.position.z = .055 + .019 * Math.sin(travel * .014);
+      pupil.position.y = soggy ? -.024 : jumping ? .036 : .011;
+      pupil.position.z = .036 + .026 * Math.sin(travel * .014);
+    });
+    face.brows.forEach((brow, index) => {
+      const side = index ? 1 : -1;
+      brow.position.y = excited ? .205 : soggy ? .144 : .161 + index * .026;
+      brow.rotation.x = side * (excited ? -.10 : soggy ? .33 : .20);
     });
     face.grin.visible = !soggy;
     face.grin.scale.y = mood === "snack" ? 1.55 : 1.16;

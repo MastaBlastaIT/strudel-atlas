@@ -86,6 +86,9 @@
   let pastryTaken = false;
   let travel = 0;
   let scene;
+  let runnerVisible = false;
+  let idleBlink = false;
+  let blinkTimer;
   let audio;
   let soundOn = false;
   let hornCount = 0;
@@ -109,7 +112,7 @@
   function paint() {
     if (scene) {
       const mood = state === "finished" ? "soggy" : travel - pickupTravel < 170 ? "snack" : "ready";
-      scene.draw({ jeepX, obstacleX: puddleX, jumpHeight, velocity, travel, pastryTaken, mood, pickupTravel });
+      scene.draw({ jeepX, obstacleX: puddleX, jumpHeight, velocity, travel, pastryTaken, mood, pickupTravel, idleBlink });
       return;
     }
     box("#ece2c7", 0, 0, width, height);
@@ -253,6 +256,7 @@
 
   function resume() {
     state = "playing";
+    scheduleIdleBlink();
     lastTime = undefined;
     setAction("Прыгнуть", "jump");
     pause.hidden = false;
@@ -311,6 +315,21 @@
       if (!document.hidden && bounds.bottom > 0 && bounds.top < innerHeight) activate();
       else setAction("Поехали!", "play");
     }
+    scheduleIdleBlink();
+  }
+
+  function scheduleIdleBlink() {
+    clearTimeout(blinkTimer);
+    if (idleBlink) {
+      idleBlink = false;
+      if (runnerVisible && !document.hidden) paint();
+    }
+    if (!scene || state !== "ready" || !runnerVisible || document.hidden || reducedMotion.matches) return;
+    blinkTimer = setTimeout(() => {
+      idleBlink = true;
+      paint();
+      blinkTimer = setTimeout(scheduleIdleBlink, 140);
+    }, 3500);
   }
 
   if (ctx) {
@@ -372,9 +391,12 @@
     };
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) pauseRun();
+      scheduleIdleBlink();
     });
     new IntersectionObserver(([entry]) => {
+      runnerVisible = entry.isIntersecting;
       if (!entry.isIntersecting) pauseRun();
+      scheduleIdleBlink();
     }).observe(runner);
     const sceneLoader = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
