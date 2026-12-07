@@ -1,9 +1,30 @@
 "use strict";
 
 {
+  const runner = document.getElementById("runner");
+  const standalone = runner.hasAttribute("data-standalone");
+  const heading = standalone ? "h1" : "h2";
+  runner.innerHTML = `
+      <div class="section-heading">
+        <${heading} id="runner-title">Рейд за штруделями</${heading}>
+        <p id="runner-score" class="progress">Штруделей: 0</p>
+      </div>
+      <p id="runner-help">Wrangler едет за десертом. Прыгай через лужи и забирай штрудели над ними. Пробел, ↑ или тап по трассе.</p>
+      <div class="runner-stage">
+        <canvas id="runner-track" width="720" height="245" tabindex="0" aria-label="Трасса джипа" aria-describedby="runner-help"></canvas>
+        <p id="runner-reaction" class="runner-reaction" aria-hidden="true">Когда обэд?</p>
+        <span id="runner-render-state" class="runner-render-state" role="status" hidden></span>
+      </div>
+      <div class="runner-controls">
+        <button id="runner-action" class="primary" type="button">Поехали!</button>
+        <button id="runner-pause" class="tool" type="button" hidden>Пауза</button>
+        <button id="runner-sound" class="tool" type="button" aria-pressed="false" hidden>Бипы</button>
+        ${standalone ? "" : '<a class="runner-permalink" href="./game.html">Открыть игру отдельно ↗</a>'}
+        <p id="runner-status" role="status"></p>
+      </div>
+  `;
   let canvas = document.getElementById("runner-track");
   const ctx = canvas.getContext("2d");
-  const runner = document.getElementById("runner");
   const action = document.getElementById("runner-action");
   const pause = document.getElementById("runner-pause");
   const status = document.getElementById("runner-status");
@@ -18,8 +39,15 @@
   const width = canvas.width;
   const height = canvas.height;
   const bestKey = "strudel-atlas:runner-best";
+  const departures = [
+    "Обед в двенадцать. Кто не успевает, может поехать поездом.",
+    "Можно в Кондуки. Давно уже ору про них.",
+    "В Казань надо дней пять. Два из них дорога.",
+    "Я повезу хоть в Крым. За руль никого не пущу.",
+  ];
 
   let state = "ready";
+  let departure = 0;
   let best = 0;
   let collected = 0;
   let jumpHeight = 0;
@@ -170,7 +198,7 @@
       pickupTravel = travel;
       collected++;
       updateScore();
-      const cheers = ["В машине есть нельзя.", "Вы ещё потолок умудрились испачкать.", "Мне ещё один. С собой."];
+      const cheers = ["В машине есть нельзя.", "Вы ещё потолок умудрились испачкать.", "Я взял на двоих. Оба мне."];
       speak(cheers[(collected - 1) % cheers.length], [392, 523, 659]);
     }
     if (puddleX < -55) {
@@ -207,7 +235,8 @@
       travel = 0;
       pickupTravel = -Infinity;
       updateScore();
-      speak("Я поеду на машине. За руль никого не пущу.", [262, 330, 392]);
+      speak(departures[departure % departures.length], [262, 330, 392]);
+      departure++;
     }
     resume();
   }
@@ -247,7 +276,7 @@
           await audio.resume();
           soundOn = audio.state === "running";
           sound.setAttribute("aria-pressed", String(soundOn));
-          honk([330, 440]);
+          if (soundOn) speak("Задолбали со своими КиШ, ДДТ и Сабатоном.", [330, 440]);
         } catch {
           status.textContent = "Бипы недоступны на этом устройстве.";
         }
