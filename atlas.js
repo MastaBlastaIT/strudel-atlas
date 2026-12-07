@@ -155,7 +155,7 @@ function overview() {
 function flyToStop(stop) {
   if (!map) return;
   closeGroup();
-  map.flyTo({ center: stop.coordinates, zoom: 12, pitch: 0, bearing: 0, duration: reduceMotion.matches ? 0 : 900 });
+  map.flyTo({ center: stop.coordinates, zoom: Math.max(12, map.getZoom()), pitch: 0, bearing: 0, duration: reduceMotion.matches ? 0 : 900 });
 }
 
 function markerGroups() {
@@ -185,12 +185,12 @@ function markerButton(label, tier, active) {
   return button;
 }
 
-function placePin(stop, zoomOnClick = true) {
+function placePin(stop) {
   const pin = markerButton(stop.name, stop.tier, stop === selected);
   pin.classList.add("pin-place");
   pin.onclick = (event) => {
     event.stopPropagation();
-    select(stop, { fly: zoomOnClick && map.getZoom() < 10 });
+    select(stop);
     const title = spot.querySelector("h3");
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
@@ -213,7 +213,7 @@ function fanOut(anchor, { point, stops: groupedStops }) {
     leg.setAttribute("aria-hidden", "true");
     leg.style.width = `${radius}px`;
     leg.style.transform = `rotate(${angle}rad)`;
-    const pin = placePin(stop, false);
+    const pin = placePin(stop);
     pin.style.left = `${radius * Math.cos(angle)}px`;
     pin.style.top = `${radius * Math.sin(angle)}px`;
     anchor.append(leg, pin);

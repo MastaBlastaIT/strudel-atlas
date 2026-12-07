@@ -15,6 +15,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.13.0/dist/maplibre-gl.js"></script>
   <script defer src="./places.js"></script>
   <script defer src="./atlas.js"></script>
+  <script defer src="./guide.js"></script>
+  <script defer src="./runner.js"></script>
 </head>
 <body>
   <header class="masthead wrap">
@@ -65,7 +67,7 @@
           <button data-filter="visited" type="button" aria-pressed="false">Попробовано</button>
         </div>
         <ul class="stops" id="stops"></ul>
-        <p class="fineprint">Подборка по отзывам о самом блюде. Метки ориентировочные, точный маршрут открывается в карточке заведения.</p>
+        <p class="fineprint">Подборка по отзывам о самом блюде. Метки ориентировочные, точный маршрут открывается в карточке заведения. Отметки "Попробовано" хранятся в этом браузере.</p>
       </div>
     </section>
 
@@ -87,6 +89,7 @@
         <h2 id="inspection-title">Штрудельная инспекция</h2>
         <blockquote>"Нет штруделя – закрыть!"</blockquote>
         <p class="rule-author">Правило водителя уникального джипа</p>
+        <p class="inspection-joke">"А если штруделя в меню нет, пусть закрывают свою шарагу?"</p>
         <p>Проверь три вымышленных кафе. Засчитывается штрудель, который можно заказать сегодня.</p>
       </div>
       <div class="inspection-docket">
@@ -104,7 +107,38 @@
         <button id="inspection-next" class="text-btn" type="button" hidden>Следующее кафе →</button>
       </div>
     </section>
+    <section id="runner" class="runner section" aria-labelledby="runner-title">
+      <div class="section-heading">
+        <h2 id="runner-title">Рейд за штруделями</h2>
+        <p id="runner-score" class="progress">Штруделей: 0</p>
+      </div>
+      <p id="runner-help">Wrangler едет за десертом. Прыгай через лужи и забирай штрудели над ними. Пробел, ↑ или тап по трассе.</p>
+      <canvas id="runner-track" width="720" height="245" tabindex="0" aria-label="Трасса джипа" aria-describedby="runner-help"></canvas>
+      <div class="runner-controls">
+        <button id="runner-action" class="primary" type="button">Поехали!</button>
+        <button id="runner-pause" class="tool" type="button" hidden>Пауза</button>
+        <p id="runner-status" role="status"></p>
+      </div>
+    </section>
   </main>
-  <footer class="wrap footer"><span>Штрудельный атлас</span><a href="#top">Наверх ↑</a></footer>
+  <footer class="wrap footer"><button id="guide-replay" class="text-btn" type="button">Показать подсказки</button><a href="#top">Наверх ↑</a></footer>
+  <details class="jeep-guide" id="jeep-guide" hidden>
+    <summary><img src="./assets/wrangler.webp" width="90" height="68" alt=""><span>К играм</span></summary>
+    <div class="jeep-bubble">
+      <p>О, дружище! Зацени игры внизу.</p>
+      <a href="#quiz">Угадай город</a>
+      <a href="#inspection">Штрудельная инспекция</a>
+      <a href="#runner">Рейд на Wrangler</a>
+    </div>
+  </details>
+  <aside id="site-guide" class="site-guide" role="dialog" aria-labelledby="guide-title" aria-describedby="guide-copy" hidden>
+    <p id="guide-step" class="eyebrow"></p>
+    <h2 id="guide-title" tabindex="-1"></h2>
+    <p id="guide-copy"></p>
+    <div class="actions">
+      <button id="guide-next" type="button" class="primary">Дальше →</button>
+      <button id="guide-skip" type="button" class="text-btn">Пропустить</button>
+    </div>
+  </aside>
 </body>
 </html>

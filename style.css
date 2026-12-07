@@ -163,3 +163,86 @@ h2 { font-size: clamp(2rem, 4.6vw, 4rem); }
   .masthead nav { flex-wrap: wrap; justify-content: flex-end; gap: .3rem .7rem; }
   .inspection { grid-template-columns: 1fr; }
 }
+
+.inspection-intro .inspection-joke { font-style: italic; color: var(--soft-ink); }
+.runner { margin-bottom: clamp(2.5rem, 6vw, 5rem); }
+.runner #runner-help { margin-top: 0; max-width: 62ch; }
+#runner-track {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  object-fit: fill;
+  background: var(--ocean);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#runner-track:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.runner-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .75rem; }
+#runner-status { margin-block: 0; color: var(--soft-ink); }
+.jeep-guide, .site-guide {
+  position: fixed;
+  bottom: max(.8rem, env(safe-area-inset-bottom));
+  z-index: 4;
+}
+.site-guide {
+  left: max(.75rem, env(safe-area-inset-left));
+  width: min(390px, calc(100vw - 1.5rem));
+  color: var(--ink);
+  background: var(--cream);
+  border: 1px solid var(--red);
+  padding: clamp(.85rem, 3vw, 1.25rem);
+  box-shadow: 0 .4rem 1.5rem #24181024;
+}
+.site-guide h2 { font-size: clamp(1.35rem, 4vw, 1.9rem); }
+.site-guide h2:focus { outline: none; }
+.site-guide .eyebrow { color: var(--red); }
+.site-guide #guide-copy { margin-block: .6rem .8rem; }
+.guide-highlight { outline: 2px dashed var(--red); outline-offset: 4px; scroll-margin-top: 1.25rem; }
+.jeep-guide { right: max(.65rem, env(safe-area-inset-right)); }
+.jeep-guide summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+  width: max-content;
+  margin-left: auto;
+  padding: 0 .4rem .3rem;
+  color: var(--ink);
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 .2rem .7rem #24181024;
+  font-size: .74rem;
+  font-weight: 700;
+}
+.jeep-guide summary::-webkit-details-marker { display: none; }
+.jeep-guide img {
+  object-fit: contain;
+  width: clamp(56px, 8vw, 90px);
+  height: clamp(40px, 6vw, 68px);
+  transition: transform 160ms ease-out;
+}
+.jeep-guide summary:hover img, .jeep-guide[open] img { transform: translateY(-4px) rotate(-5deg); }
+.jeep-bubble {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + .4rem);
+  width: min(250px, calc(100vw - 1.5rem));
+  padding: .8rem 1rem;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  box-shadow: 0 .2rem 1rem #24181024;
+}
+.jeep-bubble p { font-family: var(--display); font-weight: 750; margin: 0 0 .45rem; }
+.jeep-bubble a { display: block; padding-block: .28rem; font-size: .87rem; }
+
+@media (max-width: 670px) {
+  #runner-track { min-height: 154px; }
+  .runner p { font-size: .9rem; }
+  .runner-controls { padding-right: 4.6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jeep-guide img { transition: none; }
+}

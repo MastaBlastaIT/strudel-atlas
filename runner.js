@@ -1,0 +1,194 @@
+"use strict";
+
+{
+  const canvas = document.getElementById("runner-track");
+  const ctx = canvas.getContext("2d");
+  const runner = document.getElementById("runner");
+  const action = document.getElementById("runner-action");
+  const pause = document.getElementById("runner-pause");
+  const status = document.getElementById("runner-status");
+  const score = document.getElementById("runner-score");
+  const jeep = new Image();
+  const ground = 190;
+  const jeepX = 94;
+  const width = canvas.width;
+  const height = canvas.height;
+  const bestKey = "strudel-atlas:runner-best";
+
+  let state = "ready";
+  let best = 0;
+  let collected = 0;
+  let jumpHeight = 0;
+  let velocity = 0;
+  let puddleX = width - 95;
+  let pastryTaken = false;
+  let frameId;
+  let lastTime;
+
+  try {
+    best = Number(localStorage.getItem(bestKey)) || 0;
+  } catch {
+    // The current run does not depend on storage.
+  }
+
+  function box(color, x, y, w, h) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  function paint() {
+    box("#ece2c7", 0, 0, width, height);
+    ctx.fillStyle = "#d1a35c";
+    ctx.beginPath();
+    ctx.arc(592, 56, 27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#a0a388";
+    ctx.beginPath();
+    ctx.moveTo(0, ground);
+    ctx.lineTo(0, 134);
+    ctx.bezierCurveTo(100, 46, 175, 163, 280, 132);
+    ctx.bezierCurveTo(404, 66, 500, 94, 720, 155);
+    ctx.lineTo(720, ground);
+    ctx.fill();
+    box("#6c5a48", 0, ground, width, height - ground);
+    box("#b39968", 0, ground, width, 3);
+
+    ctx.fillStyle = "#354d50";
+    ctx.beginPath();
+    ctx.ellipse(puddleX + 24, ground + 8, 29, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    box("#a9c7bc", puddleX + 8, ground + 7, 27, 2);
+
+    if (!pastryTaken) {
+      box("#b06b2d", puddleX + 11, ground - 95, 29, 19);
+      box("#e7ad63", puddleX + 11, ground - 96, 29, 5);
+      box("#fff5db", puddleX + 15, ground - 97, 7, 2);
+      box("#fff5db", puddleX + 27, ground - 97, 8, 2);
+      box("#f2c27d", puddleX + 15, ground - 85, 21, 2);
+    }
+
+    if (jeep.complete && jeep.naturalWidth) {
+      const spriteWidth = 111;
+      const spriteHeight = spriteWidth * jeep.naturalHeight / jeep.naturalWidth;
+      ctx.drawImage(jeep, jeepX - 56, ground - spriteHeight - jumpHeight, spriteWidth, spriteHeight);
+    } else {
+      box("#39473f", jeepX - 48, ground - 32 - jumpHeight, 92, 26);
+      box("#536158", jeepX - 39, ground - 44 - jumpHeight, 51, 15);
+      box("#242923", jeepX - 34, ground - 12 - jumpHeight, 14, 12);
+      box("#242923", jeepX + 20, ground - 12 - jumpHeight, 14, 12);
+    }
+  }
+
+  function updateScore() {
+    score.textContent = `Штруделей: ${collected}${best ? " · рекорд: " + best : ""}`;
+  }
+
+  function endRun() {
+    state = "finished";
+    pause.hidden = true;
+    if (collected > best) {
+      best = collected;
+      try {
+        localStorage.setItem(bestKey, String(best));
+      } catch {
+        // The record is still available in this tab.
+      }
+    }
+    updateScore();
+    status.textContent = collected ? `Увязли, но штрудели спасены: ${collected}.` : "Увязли! И ни одного штруделя. Закрыть лужу!";
+    action.textContent = "Ещё рейд";
+  }
+
+  function drawFrame(now) {
+    if (state !== "playing") return;
+    const dt = lastTime === undefined ? 0 : Math.min((now - lastTime) / 1000, 0.035);
+    lastTime = now;
+    const speed = 305 + Math.min(collected * 17, 200);
+    const previousX = puddleX;
+    puddleX -= speed * dt;
+    if (dt > 0) {
+      jumpHeight = Math.max(0, jumpHeight + velocity * dt);
+      velocity = jumpHeight > 0 ? velocity - 1350 * dt : 0;
+    }
+
+    const crossedPuddle = previousX + 24 >= jeepX && puddleX + 24 < jeepX;
+    if (crossedPuddle && jumpHeight < 34) {
+      endRun();
+      paint();
+      return;
+    }
+    if (crossedPuddle) {
+      pastryTaken = true;
+      collected++;
+      updateScore();
+    }
+    if (puddleX < -55) {
+      puddleX = width + 15;
+      pastryTaken = false;
+    }
+    paint();
+    frameId = requestAnimationFrame(drawFrame);
+  }
+
+  function resume() {
+    state = "playing";
+    lastTime = undefined;
+    action.textContent = "Прыгнуть";
+    pause.hidden = false;
+    status.textContent = "";
+    frameId = requestAnimationFrame(drawFrame);
+  }
+
+  function activate() {
+    if (state === "playing") {
+      if (jumpHeight === 0 && velocity === 0) velocity = 505;
+      return;
+    }
+    if (state !== "paused") {
+      collected = 0;
+      jumpHeight = 0;
+      velocity = 0;
+      puddleX = width - 95;
+      pastryTaken = false;
+      updateScore();
+    }
+    resume();
+  }
+
+  function pauseRun() {
+    if (state !== "playing") return;
+    state = "paused";
+    cancelAnimationFrame(frameId);
+    action.textContent = "Продолжить";
+    status.textContent = "Пауза.";
+    pause.hidden = true;
+  }
+
+  if (ctx) {
+    jeep.onload = paint;
+    jeep.src = "./assets/wrangler.webp";
+    canvas.addEventListener("click", activate);
+    runner.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowUp" || (event.code === "Space" && event.target === canvas)) {
+        event.preventDefault();
+        if (!event.repeat) activate();
+      }
+    });
+    action.onclick = activate;
+    pause.onclick = () => {
+      pauseRun();
+      action.focus();
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) pauseRun();
+    });
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) pauseRun();
+    }).observe(runner);
+    paint();
+    updateScore();
+  } else {
+    action.disabled = true;
+    status.textContent = "Трасса недоступна на этом устройстве.";
+  }
+}
